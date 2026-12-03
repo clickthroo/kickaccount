@@ -9,7 +9,7 @@ function required(name: string): string {
 // A Postgres connection via Supabase's transaction pooler. Either a full URL,
 // or host + user + password so the (non-secret) pooler host can be changed
 // without touching the password.
-function databaseUrl(prefix: "KICKIO" | "ACCOUNTS"): string {
+function databaseUrl(prefix: "ACCOUNTS"): string {
   const url = process.env[`${prefix}_DATABASE_URL`];
   if (url) return url;
   const host = required(`${prefix}_DB_HOST`);
@@ -36,9 +36,5 @@ export const env = {
   // Restricted, read-only Stripe key for Kickio's account (rk_live_...).
   get stripeSecretKey() {
     return required("STRIPE_SECRET_KEY");
-  },
-  // Kickio's database, as the read-only kickaccount_reader role.
-  get kickioDatabaseUrl() {
-    return databaseUrl("KICKIO");
   },
 };

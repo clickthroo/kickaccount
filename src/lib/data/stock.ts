@@ -1,5 +1,6 @@
 import "server-only";
-import { accounts, type Db, kickio } from "../db";
+import { accounts, type Db } from "../db";
+import { kickioStockItems } from "../kickio";
 import {
   type CostComponentKind,
   type CostComponentRow,
@@ -12,16 +13,7 @@ import {
 } from "../stock-valuation";
 
 export async function loadStockRows(): Promise<KickioStockRow[]> {
-  return kickio()<KickioStockRow[]>`
-    select listing_id, title, team, season, player_name, size, condition, status,
-           stock_quantity, price_cents, currency, created_at, deleted_at,
-           cost_price_gbp, purchase_date, purchase_source, stock_code, checked_in_at, location
-    from kickaccount.house_stock_items
-    where deleted_at is null
-      and status in ${kickio()(IN_STOCK_STATUSES as unknown as string[])}
-      and coalesce(stock_quantity, 0) > 0
-    order by created_at
-  `;
+  return kickioStockItems({ statuses: [...IN_STOCK_STATUSES], in_stock: true });
 }
 
 export async function loadActiveComponents(listingIds?: string[]): Promise<CostComponentRow[]> {
@@ -65,12 +57,7 @@ export type StockItemDetail = {
 
 export async function stockItemDetail(listingId: string): Promise<StockItemDetail | null> {
   const [rows, components] = await Promise.all([
-    kickio()<(KickioStockRow & { removed_reason: string | null })[]>`
-      select listing_id, title, team, season, player_name, size, condition, status,
-             stock_quantity, price_cents, currency, created_at, deleted_at, removed_reason,
-             cost_price_gbp, purchase_date, purchase_source, stock_code, checked_in_at, location
-      from kickaccount.house_stock_items where listing_id = ${listingId}
-    `,
+    kickioStockItems({ listing_ids: [listingId] }),
     accounts()<StockItemDetail["components"]>`
       select c.id, c.component, c.amount_gbp::text as amount_gbp, c.note, c.created_at,
              u.email as created_by_email, c.voided_at, c.void_reason
@@ -118,9 +105,7 @@ export async function voidCostComponent(id: string, userId: string, reason: stri
 }
 
 export async function listingExists(listingId: string): Promise<boolean> {
-  const rows = await kickio()`
-    select 1 from kickaccount.house_stock_items where listing_id = ${listingId}
-  `;
+  const rows = await kickioStockItems({ listing_ids: [listingId] });
   return rows.length > 0;
 }
 
