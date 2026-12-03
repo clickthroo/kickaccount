@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { audit, requireUser } from "@/lib/auth";
+import { accounts } from "@/lib/db";
 import { addCostComponent, listingExists, stockItemDetail, voidCostComponent } from "@/lib/data/stock";
 import type { CostComponentKind } from "@/lib/stock-valuation";
 
@@ -24,8 +25,17 @@ export async function addComponent(_prev: string | null, form: FormData): Promis
     if (detail.valued.purchaseFrom === "kickaccount") return "A purchase price is already entered; void it first.";
   }
 
-  const id = await addCostComponent({ listingId, component, amountGbp: amount, note, userId: user.id });
-  await audit(user.id, "stock_cost.add", { id, listingId, component, amount, note });
+  try {
+    await accounts().begin(async (sql) => {
+      const id = await addCostComponent({ listingId, component, amountGbp: amount, note, userId: user.id }, sql);
+      await audit(user.id, "stock_cost.add", { id, listingId, component, amount, note }, sql);
+    });
+  } catch (e) {
+    // stock_cost_components_one_purchase_idx: another purchase price was saved
+    // between the check above and this insert.
+    if ((e as { code?: string }).code === "23505") return "A purchase price is already entered; void it first.";
+    throw e;
+  }
   revalidatePath(`/stock/${listingId}`);
   return null;
 }
@@ -35,9 +45,10 @@ export async function voidComponent(form: FormData) {
   const id = String(form.get("id") ?? "");
   const reason = String(form.get("reason") ?? "").trim().slice(0, 300) || "Entered in error";
   if (!UUID.test(id)) return;
-  const listingId = await voidCostComponent(id, user.id, reason);
-  if (listingId) {
-    await audit(user.id, "stock_cost.void", { id, listingId, reason });
-    revalidatePath(`/stock/${listingId}`);
-  }
+  const listingId = await accounts().begin(async (sql) => {
+    const listingId = await voidCostComponent(id, user.id, reason, sql);
+    if (listingId) await audit(user.id, "stock_cost.void", { id, listingId, reason }, sql);
+    return listingId;
+  });
+  if (listingId) revalidatePath(`/stock/${listingId}`);
 }

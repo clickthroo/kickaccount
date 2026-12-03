@@ -1,5 +1,5 @@
 import "server-only";
-import { accounts, kickio } from "../db";
+import { accounts, type Db, kickio } from "../db";
 import {
   type CostComponentKind,
   type CostComponentRow,
@@ -98,8 +98,8 @@ export async function addCostComponent(input: {
   amountGbp: string;
   note: string | null;
   userId: string;
-}) {
-  const [row] = await accounts()<{ id: string }[]>`
+}, sql: Db = accounts()) {
+  const [row] = await sql<{ id: string }[]>`
     insert into accounting.stock_cost_components (listing_id, component, amount_gbp, note, created_by)
     values (${input.listingId}, ${input.component}, ${input.amountGbp}, ${input.note}, ${input.userId})
     returning id
@@ -107,8 +107,8 @@ export async function addCostComponent(input: {
   return row.id;
 }
 
-export async function voidCostComponent(id: string, userId: string, reason: string) {
-  const rows = await accounts()<{ listing_id: string }[]>`
+export async function voidCostComponent(id: string, userId: string, reason: string, sql: Db = accounts()) {
+  const rows = await sql<{ listing_id: string }[]>`
     update accounting.stock_cost_components
     set voided_at = now(), voided_by = ${userId}, void_reason = ${reason}
     where id = ${id} and voided_at is null
