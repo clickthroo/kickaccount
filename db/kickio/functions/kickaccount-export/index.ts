@@ -17,6 +17,7 @@ import postgres from "npm:postgres@3.4.7";
 
 const TEAM_SLUG = "bearworks";
 const TEAM_ID = "team_AYM4xwedaHNnfoDSdOxXgCTr";
+const PROJECT_NAME = "kickaccount";
 const PROJECT_ID = "prj_FPQj0cRcpvh3qpGmhn3hYnMyJWVp";
 const ENVIRONMENTS = new Set(["production", "preview"]);
 const AUDIENCE = `https://vercel.com/${TEAM_SLUG}`;
@@ -38,11 +39,14 @@ async function authorised(req: Request): Promise<boolean> {
     const jwks = iss ? ISSUERS[iss] : undefined;
     if (!jwks) return false;
     const { payload } = await jose.jwtVerify(token, jwks, { issuer: iss, audience: AUDIENCE });
-    return (
-      payload.owner_id === TEAM_ID &&
-      payload.project_id === PROJECT_ID &&
-      ENVIRONMENTS.has(String(payload.environment))
-    );
+    // The subject is Vercel's documented identity for a deployment:
+    // owner:<team>:project:<project>:environment:<env>.
+    const sub = /^owner:([^:]+):project:([^:]+):environment:([^:]+)$/.exec(payload.sub ?? "");
+    if (!sub || sub[1] !== TEAM_SLUG || sub[2] !== PROJECT_NAME || !ENVIRONMENTS.has(sub[3])) return false;
+    // The ID claims survive renames; when present they must match too.
+    if (payload.owner_id !== undefined && payload.owner_id !== TEAM_ID) return false;
+    if (payload.project_id !== undefined && payload.project_id !== PROJECT_ID) return false;
+    return true;
   } catch {
     return false;
   }
