@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { accounts } from "./db";
+import { accounts, type Db } from "./db";
 import { supabaseServer } from "./supabase/server";
 
 export type Role = "owner" | "accountant" | "viewer";
@@ -36,6 +36,19 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
   return { kind: "ok", user: { id: data.user.id, email: rows[0].email, role: rows[0].role } };
 });
 
+// Who may set a password at /set-password: a session that has passed TOTP, or
+// one for an account with no verified authenticator yet (a new invite, or a
+// login the owner has reset). A session that has only the password of an
+// account with an authenticator can't, so a leaked password can't be used to
+// take over the account.
+export async function canSetPassword(): Promise<boolean> {
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) return false;
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  return aal?.currentLevel === "aal2" || aal?.nextLevel === "aal1";
+}
+
 export async function requireUser(minRole: Role = "viewer"): Promise<AppUser> {
   const state = await getSessionState();
   if (state.kind === "signed-out") redirect("/login");
@@ -49,9 +62,16 @@ export function hasRole(user: AppUser, minRole: Role): boolean {
   return RANK[user.role] >= RANK[minRole];
 }
 
-export async function audit(userId: string | null, action: string, detail: Record<string, unknown> = {}) {
-  await accounts()`
+// Pass the transaction when auditing a change, so the change and its audit
+// row commit or roll back together.
+export async function audit(
+  userId: string | null,
+  action: string,
+  detail: Record<string, unknown> = {},
+  sql: Db = accounts(),
+) {
+  await sql`
     insert into accounting.audit_log (user_id, action, detail)
-    values (${userId}, ${action}, ${accounts().json(detail as never)})
+    values (${userId}, ${action}, ${sql.json(detail as never)})
   `;
 }

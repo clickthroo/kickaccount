@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth-shell";
-import { getSessionState } from "@/lib/auth";
+import { canSetPassword, getSessionState } from "@/lib/auth";
 import { SetPasswordForm } from "./form";
 
 export default async function SetPasswordPage() {
   const state = await getSessionState();
   if (state.kind === "signed-out") redirect("/login");
+  if (!(await canSetPassword())) redirect("/mfa");
   return (
     <AuthShell title="Choose a password">
       <SetPasswordForm />
