@@ -7,7 +7,7 @@ const REPORTS = [
     href: "/reports/stock-valuation",
     body: "Kickio Direct stock on hand, valued at landed cost (purchase + shipping + duty). Live, with month-end snapshots.",
   },
-  { title: "Sales & gross profit", body: "Per-item margin: sale price less landed cost, fees and outbound shipping." },
+  { title: "Sales & gross profit", href: "/reports/sales", body: "Per-item margin: sale price less landed cost, fees and outbound shipping." },
   { title: "VAT: margin scheme & GAS", body: "Margin scheme items over £500, Global Accounting Scheme totals, standard-rated sales." },
   { title: "Duties & import VAT", body: "Duty and import VAT charged, absorbed or passed on, by destination country." },
   { title: "IOSS & international", body: "EU sales up to €150 by member state for the monthly IOSS return; zero-rated exports." },
