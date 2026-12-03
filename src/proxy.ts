@@ -1,7 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/auth/confirm"];
+// /api/cron is called by Vercel Cron with no session; each route checks
+// CRON_SECRET itself.
+const PUBLIC_PATHS = ["/login", "/auth/confirm", "/api/cron"];
 
 // Refreshes the Supabase session cookie on every request and bounces
 // signed-out visitors to /login. This is only the optimistic first gate: every

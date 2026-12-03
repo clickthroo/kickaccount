@@ -33,6 +33,10 @@ export const env = {
   get accountsDatabaseUrl() {
     return databaseUrl("ACCOUNTS");
   },
+  // Restricted, read-only Stripe key for Kickio's account (rk_live_...).
+  get stripeSecretKey() {
+    return required("STRIPE_SECRET_KEY");
+  },
   // Kickio's database, as the read-only kickaccount_reader role.
   get kickioDatabaseUrl() {
     return databaseUrl("KICKIO");
