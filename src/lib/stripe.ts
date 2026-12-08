@@ -1,7 +1,7 @@
 import "server-only";
 
-// Minimal, read-only Stripe client for balance transactions. Uses a
-// restricted key (STRIPE_SECRET_KEY, rk_live_...) with read access to
+// Minimal, read-only Stripe client for the balance, balance transactions
+// and payouts. Uses a restricted key (STRIPE_SECRET_KEY, rk_live_...) with read access to
 // Balance, Charges, Refunds, Disputes, PaymentIntents and Payouts.
 
 export type StripeBalanceTransaction = {
@@ -57,28 +57,109 @@ export function toRow(t: StripeBalanceTransaction): BalanceTransactionRow {
   };
 }
 
-// Every balance transaction created at or after `since`, oldest pages first
-// as Stripe returns them (newest first within the listing).
-export async function* balanceTransactionsSince(
-  key: string,
-  since: Date,
-): AsyncGenerator<StripeBalanceTransaction[]> {
+const STRIPE_VERSION = "2024-06-20";
+
+async function stripeGet<T>(key: string, path: string, params: URLSearchParams): Promise<T> {
+  const res = await fetch(`https://api.stripe.com/v1/${path}?${params}`, {
+    headers: { Authorization: `Bearer ${key}`, "Stripe-Version": STRIPE_VERSION },
+    cache: "no-store",
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+    throw new Error(`Stripe ${path} ${res.status}: ${body?.error?.message ?? res.statusText}`);
+  }
+  return (await res.json()) as T;
+}
+
+// Pages through a Stripe list endpoint (newest first), one page at a time.
+async function* list<T extends { id: string }>(key: string, path: string, params: URLSearchParams): AsyncGenerator<T[]> {
   let startingAfter: string | null = null;
   for (;;) {
-    const params = new URLSearchParams({ limit: "100", "created[gte]": String(Math.floor(since.getTime() / 1000)) });
-    params.append("expand[]", "data.source");
-    if (startingAfter) params.set("starting_after", startingAfter);
-    const res = await fetch(`https://api.stripe.com/v1/balance_transactions?${params}`, {
-      headers: { Authorization: `Bearer ${key}`, "Stripe-Version": "2024-06-20" },
-      cache: "no-store",
-    });
-    if (!res.ok) {
-      const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-      throw new Error(`Stripe ${res.status}: ${body?.error?.message ?? res.statusText}`);
-    }
-    const page = (await res.json()) as { data: StripeBalanceTransaction[]; has_more: boolean };
+    const p = new URLSearchParams(params);
+    p.set("limit", "100");
+    if (startingAfter) p.set("starting_after", startingAfter);
+    const page = await stripeGet<{ data: T[]; has_more: boolean }>(key, path, p);
     if (page.data.length > 0) yield page.data;
     if (!page.has_more || page.data.length === 0) return;
     startingAfter = page.data[page.data.length - 1].id;
   }
+}
+
+// Every balance transaction created at or after `since`.
+export function balanceTransactionsSince(key: string, since: Date): AsyncGenerator<StripeBalanceTransaction[]> {
+  const params = new URLSearchParams({ "created[gte]": String(Math.floor(since.getTime() / 1000)) });
+  params.append("expand[]", "data.source");
+  return list<StripeBalanceTransaction>(key, "balance_transactions", params);
+}
+
+// The ids of the balance transactions an automatic payout carried, including
+// the payout's own.
+export async function payoutTransactionIds(key: string, payoutId: string): Promise<string[]> {
+  const ids: string[] = [];
+  for await (const page of list<{ id: string }>(key, "balance_transactions", new URLSearchParams({ payout: payoutId }))) {
+    ids.push(...page.map((t) => t.id));
+  }
+  return ids;
+}
+
+export type StripePayout = {
+  id: string;
+  amount: number;
+  currency: string;
+  status: string;
+  automatic: boolean;
+  method: string;
+  failure_code: string | null;
+  balance_transaction: string | { id: string } | null;
+  created: number;
+  arrival_date: number;
+};
+
+export type PayoutRow = {
+  id: string;
+  amount_pence: number;
+  currency: string;
+  status: string;
+  automatic: boolean;
+  method: string;
+  failure_code: string | null;
+  balance_transaction_id: string | null;
+  created_at: Date;
+  arrival_date: string;
+};
+
+export function toPayoutRow(p: StripePayout): PayoutRow {
+  const bt = p.balance_transaction;
+  return {
+    id: p.id,
+    amount_pence: p.amount,
+    currency: p.currency.toUpperCase(),
+    status: p.status,
+    automatic: p.automatic,
+    method: p.method,
+    failure_code: p.failure_code,
+    balance_transaction_id: bt === null ? null : typeof bt === "string" ? bt : bt.id,
+    created_at: new Date(p.created * 1000),
+    // Stripe gives the expected arrival as midnight UTC of the arrival day.
+    arrival_date: new Date(p.arrival_date * 1000).toISOString().slice(0, 10),
+  };
+}
+
+export function payoutsSince(key: string, since: Date): AsyncGenerator<StripePayout[]> {
+  return list<StripePayout>(key, "payouts", new URLSearchParams({ "created[gte]": String(Math.floor(since.getTime() / 1000)) }));
+}
+
+type Money = { amount: number; currency: string }[];
+export type StripeBalance = { available: Money; pending: Money; connect_reserved?: Money };
+
+// Pence by currency, e.g. {"GBP": 12345}.
+export function byCurrency(m: Money | undefined): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const { amount, currency } of m ?? []) out[currency.toUpperCase()] = (out[currency.toUpperCase()] ?? 0) + amount;
+  return out;
+}
+
+export function fetchBalance(key: string): Promise<StripeBalance> {
+  return stripeGet<StripeBalance>(key, "balance", new URLSearchParams());
 }

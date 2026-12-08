@@ -30,6 +30,7 @@ function row(over: Partial<SaleEconomics> = {}): SaleEconomics {
     stripeFeePence: 95,
     platformFeesPence: 0,
     postageCostPence: 221,
+    pddpPence: 0,
     landedCostPence: 2000,
     costOfSalePence: 2000,
     grossProfitPence: 1808,

@@ -109,8 +109,26 @@ async function run(q: Query) {
                  provider_shipping_cents, shipment_cost_cents, return_received_at, country_code,
                  tax_mode, duty_mode, ioss_eligible, vat_included, vat_rate_pct, snapshot_vat_gbp_cents,
                  duty_gbp_cents, customs_goods_gbp_cents, absorbed_gbp_cents, base_gbp_cents,
-                 display_currency, display_total_cents
+                 display_currency, display_total_cents, fx_rate, label_cost_cents, label_service
           from kickaccount.house_sales
+          where deleted_at is null and ordered_at >= ${from} and ordered_at < ${to}
+          order by ordered_at
+        `;
+      }
+      // Marketplace orders (other sellers) ordered in [from, to): amounts only.
+      case "marketplace_sales": {
+        const from = date(q.from);
+        const to = date(q.to);
+        if (!from || !to) throw new BadRequest("from and to must be ISO dates");
+        return await tx`
+          select order_id, status, ordered_at, shipped_at, fulfillment_mode, currency, payment_intent_id,
+                 amount_cents, seller_net_gbp_cents, shipping_cents, bpf_gbp_cents, discount_gbp_cents,
+                 code_discount_gbp_cents, credit_gbp_cents, fee_cents, application_fee_cents,
+                 commission_gbp_cents, authentication_fee_gbp_cents, provider_shipping_cents,
+                 shipment_cost_cents, return_received_at, country_code, tax_mode, duty_mode, vat_included,
+                 snapshot_vat_gbp_cents, duty_gbp_cents, customs_goods_gbp_cents, absorbed_gbp_cents,
+                 base_gbp_cents, fx_rate, label_cost_cents, label_service
+          from kickaccount.marketplace_sales
           where deleted_at is null and ordered_at >= ${from} and ordered_at < ${to}
           order by ordered_at
         `;
