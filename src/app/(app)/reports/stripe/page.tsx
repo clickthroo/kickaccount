@@ -1,9 +1,13 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { hasRole, requireUser } from "@/lib/auth";
 import { loadStripeReport } from "@/lib/data/stripe";
 import { lastDay, parsePeriod, presetPeriods } from "@/lib/sales-report";
 import { formatGbp } from "@/lib/stock-valuation";
 import { MOVEMENT_LABELS, MOVEMENT_ORDER } from "@/lib/stripe-recon";
+import { SyncNowButton } from "./sync-now-button";
+
+// Room for "Sync now", which runs the Stripe sync in the request.
+export const maxDuration = 120;
 
 const TABS = { reconciliation: "Reconciliation", payouts: "Payouts" } as const;
 type Tab = keyof typeof TABS;
@@ -21,7 +25,7 @@ function when(d: Date) {
 }
 
 export default async function StripeReportPage({ searchParams }: PageProps<"/reports/stripe">) {
-  await requireUser();
+  const user = await requireUser();
   const params = await searchParams;
   const period = parsePeriod(params);
   const tab: Tab = params.tab === "payouts" ? "payouts" : "reconciliation";
@@ -39,13 +43,14 @@ export default async function StripeReportPage({ searchParams }: PageProps<"/rep
             the bank.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex items-start gap-2">
           <a href={`/reports/stripe/export?${range}`} className="btn btn-secondary">
             Export CSV
           </a>
           <a href={`/reports/stripe/export?format=xero&${range}`} className="btn btn-secondary">
             Xero statement
           </a>
+          {hasRole(user, "accountant") && <SyncNowButton />}
         </div>
       </div>
 
