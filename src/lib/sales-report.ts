@@ -89,6 +89,7 @@ export type SalesTotals = {
   refunded: number;
   grossPence: number;
   checkoutVatPence: number;
+  vatPence: number;
   netRevenuePence: number;
   refundedNetPence: number;
   stripeFeesPence: number;
@@ -117,6 +118,7 @@ export function salesTotals(rows: SaleEconomics[]): SalesTotals {
     refunded: 0,
     grossPence: 0,
     checkoutVatPence: 0,
+    vatPence: 0,
     netRevenuePence: 0,
     refundedNetPence: 0,
     stripeFeesPence: 0,
@@ -136,6 +138,7 @@ export function salesTotals(rows: SaleEconomics[]): SalesTotals {
     if (e.refundedPence > 0) t.refunded += 1;
     t.grossPence += e.grossPence;
     t.checkoutVatPence += e.checkoutVatPence;
+    t.vatPence += e.vatPence;
     t.netRevenuePence += e.netRevenuePence;
     t.refundedNetPence += refundedNet(e);
     t.stripeFeesPence += e.stripeFeePence ?? 0;

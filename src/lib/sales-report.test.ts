@@ -19,6 +19,8 @@ function row(over: Partial<SaleEconomics> = {}): SaleEconomics {
     buyerFeePence: 250,
     discountPence: 0,
     checkoutVatPence: 825,
+    vatPence: 825,
+    vatBasis: "checkout",
     dutyCollectedPence: 0,
     dutyAbsorbedPence: 0,
     netRevenuePence: 4124,

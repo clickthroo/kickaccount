@@ -92,8 +92,11 @@ export type SaleEconomics = {
   shippingPence: number;
   buyerFeePence: number;
   discountPence: number;
-  /** VAT as Kickio calculated it at checkout. Margin-scheme VAT is worked out in the VAT report. */
+  /** VAT as Kickio calculated it at checkout: 1/6 of every UK order. */
   checkoutVatPence: number;
+  /** VAT taken off the gross for net revenue: the scheme VAT when known (UK), else checkout VAT. */
+  vatPence: number;
+  vatBasis: "scheme" | "checkout";
   /** Duty collected from the buyer (DDP), and duty Kickio absorbed. */
   dutyCollectedPence: number;
   dutyAbsorbedPence: number;
@@ -186,6 +189,8 @@ export function saleEconomics(
   s: HouseSaleRow,
   stripe: { feePence: number; refundedPence: number } | undefined,
   item: SoldItemCost | undefined,
+  /** VAT actually due on the whole sale under its VAT scheme (vat.ts), for UK sales. */
+  schemeVatPence?: number,
 ): SaleEconomics {
   const gaps: SaleEconomics["gaps"] = [];
   if (s.base_gbp_cents === null) gaps.push("snapshot");
@@ -200,7 +205,8 @@ export function saleEconomics(
 
   // When VAT wasn't included in the price (exports), it isn't in the gross.
   const checkoutVatPence = n(s.snapshot_vat_gbp_cents);
-  const vatInGross = s.vat_included === false ? 0 : checkoutVatPence;
+  const vatInGross =
+    schemeVatPence !== undefined ? schemeVatPence : s.vat_included === false ? 0 : checkoutVatPence;
   const dutyCollectedPence = s.duty_mode === "DDP" ? n(s.duty_gbp_cents) : 0;
   const dutyAbsorbedPence = n(s.absorbed_gbp_cents);
   const netRevenuePence = grossPence - vatInGross;
@@ -270,6 +276,8 @@ export function saleEconomics(
     buyerFeePence,
     discountPence,
     checkoutVatPence,
+    vatPence: vatInGross,
+    vatBasis: schemeVatPence !== undefined ? "scheme" : "checkout",
     dutyCollectedPence,
     dutyAbsorbedPence,
     netRevenuePence,

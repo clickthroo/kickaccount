@@ -4,6 +4,7 @@ import { kickioSales, kickioStockItems } from "../kickio";
 import { allocateStripe, saleEconomics, type SaleEconomics, isTestOrder, type StripeTxn, TRADING_START } from "../sales";
 import { londonMidnight } from "../sales-report";
 import { isInStock, valueItem } from "../stock-valuation";
+import { saleVat, saleVatDue } from "../vat";
 import { loadActiveComponents } from "./stock";
 
 // Kickio Direct's sales ordered in [from, to), with Stripe fees and refunds
@@ -35,15 +36,19 @@ export async function loadSaleEconomics(from: Date, to: Date): Promise<SaleEcono
   const byListing = new Map(items.map((i) => [i.listing_id, i]));
   return sales.map((s) => {
     const row = byListing.get(s.listing_id);
-    const item = row
-      ? {
-          landedCostPence: valueItem(row, components.filter((c) => c.listing_id === s.listing_id), new Date()).unitCostPence,
-          backInStock: isInStock(row),
-        }
+    const valued = row
+      ? valueItem(row, components.filter((c) => c.listing_id === s.listing_id), new Date())
       : undefined;
+    const item = row && valued ? { landedCostPence: valued.unitCostPence, backInStock: isInStock(row) } : undefined;
     // No Stripe rows for the order leaves its fee as a gap rather than zero:
     // it may not be synced yet, or may have been paid some other way.
-    return saleEconomics(s, stripe.get(s.order_id), item);
+    const checkout = saleEconomics(s, stripe.get(s.order_id), item);
+    // UK sales: take off the VAT actually due under the shirt's scheme, not
+    // Kickio's 20% of the whole order. Worked out on the full sale; refunds
+    // are netted off afterwards. EU (IOSS) VAT stays as charged: it's owed.
+    if ((s.country_code ?? "GB").toUpperCase() !== "GB") return checkout;
+    const due = saleVatDue(saleVat({ ...checkout, refundedPence: 0 }, valued));
+    return saleEconomics(s, stripe.get(s.order_id), item, due);
   });
 }
 

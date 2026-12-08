@@ -33,7 +33,7 @@ export default async function SalesReportPage({ searchParams }: PageProps<"/repo
           <h1 className="text-2xl font-semibold">Sales &amp; gross profit</h1>
           <p className="text-sm text-muted">
             Kickio Direct sales ordered {fmtDay(period.from)} to {fmtDay(lastDay(period))}
-            {period.key === "custom" ? "" : ` (${period.label})`}, UK time. Revenue is ex VAT as charged at checkout; gross profit is revenue less refunds,
+            {period.key === "custom" ? "" : ` (${period.label})`}, UK time. Revenue is ex the VAT actually due: on a GAS or margin-scheme shirt, 1/6 of its own margin; on delivery, fees and standard-rated stock, 20%; gross profit is revenue less refunds,
             Stripe and platform fees, postage, absorbed duty and the item&apos;s landed cost. Books start 1 Jan 2026; test orders (before Kickio opened on 10 Nov 2026, or for the £1 test listing) are left out.
           </p>
         </div>
@@ -105,7 +105,7 @@ export default async function SalesReportPage({ searchParams }: PageProps<"/repo
           title="Revenue"
           rows={[
             ["Gross paid by buyers", formatGbp(t.grossPence)],
-            ["VAT charged at checkout", formatGbp(-t.checkoutVatPence)],
+            ["VAT due (GAS / margin / standard)", formatGbp(-t.vatPence)],
             ["Net revenue", formatGbp(t.netRevenuePence)],
             ["Refunded (ex VAT)", formatGbp(-t.refundedNetPence)],
             ["Net revenue after refunds", formatGbp(t.netRevenuePence - t.refundedNetPence)],

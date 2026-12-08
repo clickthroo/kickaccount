@@ -148,6 +148,14 @@ describe("saleEconomics", () => {
     expect(saleEconomics(sale({ status: "paid" }), undefined, { landedCostPence: 2000, backInStock: false }).postageCostPence).toBe(221);
   });
 
+  it("takes the scheme VAT off instead of checkout VAT when given", () => {
+    const e = saleEconomics(sale(), { feePence: 95, refundedPence: 0 }, { landedCostPence: 2000, backInStock: false }, 492);
+    expect(e.vatPence).toBe(492);
+    expect(e.vatBasis).toBe("scheme");
+    expect(e.netRevenuePence).toBe(4949 - 492);
+    expect(e.checkoutVatPence).toBe(825);
+  });
+
   it("flags a missing landed cost instead of guessing", () => {
     const e = saleEconomics(sale(), { feePence: 95, refundedPence: 0 }, { landedCostPence: null, backInStock: false });
     expect(e.grossProfitPence).toBeNull();

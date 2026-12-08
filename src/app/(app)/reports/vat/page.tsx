@@ -53,7 +53,7 @@ export default async function VatReportPage({ searchParams }: PageProps<"/report
           note={`margin ${formatGbp(s.gas.marginPence)}${s.gas.carriedForwardPence < 0 ? ` · ${formatGbp(-s.gas.carriedForwardPence)} loss carried forward` : ""}`}
         />
         <Stat
-          label="VAT worked out at checkout"
+          label="Kickio’s 20% figure (not owed)"
           value={formatGbp(s.checkoutVatPence)}
           note={overCharged > 0 ? `${formatGbp(overCharged)} more than due under the schemes` : "Kickio's 20% of every UK order"}
         />
@@ -156,7 +156,7 @@ export default async function VatReportPage({ searchParams }: PageProps<"/report
               <th className="px-3 py-2 text-right">Bought for</th>
               <th className="px-3 py-2 text-right">Goods VAT</th>
               <th className="px-3 py-2 text-right">Delivery/fee VAT</th>
-              <th className="px-3 py-2 text-right">Checkout VAT</th>
+              <th className="px-3 py-2 text-right">Kickio 20% (not owed)</th>
               <th className="px-3 py-2">Records</th>
             </tr>
           </thead>
