@@ -127,6 +127,9 @@ describe("vatTreatmentFor", () => {
   it("treats retailer purchases as standard-rated", () => {
     expect(vatTreatmentFor(60000, "retailer")).toBe("standard");
   });
+  it("treats imported stock as standard-rated, never margin scheme", () => {
+    expect(vatTreatmentFor(3000, "ebay", true)).toBe("standard");
+  });
 });
 
 describe("totalsFor", () => {

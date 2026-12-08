@@ -3,7 +3,7 @@ import type { VatTreatment } from "./stock-valuation";
 export const VAT_LABELS: Record<VatTreatment, string> = {
   gas: "Global Accounting Scheme",
   margin: "Margin scheme (item > £500)",
-  standard: "Standard-rated purchase",
+  standard: "Standard VAT (retailer or imported)",
   unknown: "Unknown (no cost)",
 };
 

@@ -67,6 +67,8 @@ export type ValuedItem = {
   purchasePence: number | null;
   purchaseFrom: "kickio" | "kickaccount" | null;
   purchaseSource: string | null;
+  purchaseDate: string | null;
+  condition: string | null;
   shippingPence: number;
   dutyPence: number;
   otherPence: number;
@@ -124,8 +126,17 @@ export function isInStock(row: KickioStockRow): boolean {
   );
 }
 
-export function vatTreatmentFor(purchasePence: number | null, source: string | null): VatTreatment {
+// Per the accountant's rules (Dec 2026): new stock from VAT-registered
+// retailers and imported stock use standard VAT accounting (import VAT is
+// reclaimed, so no margin scheme); second-hand shirts bought for up to £500
+// go in GAS, dearer ones in the item-by-item margin scheme.
+export function vatTreatmentFor(
+  purchasePence: number | null,
+  source: string | null,
+  imported = false,
+): VatTreatment {
   if (source && STANDARD_VAT_SOURCES.has(source.toLowerCase())) return "standard";
+  if (imported) return "standard";
   if (purchasePence === null) return "unknown";
   return purchasePence > GAS_ITEM_LIMIT_PENCE ? "margin" : "gas";
 }
@@ -192,6 +203,8 @@ export function valueItem(
     purchasePence,
     purchaseFrom,
     purchaseSource: row.purchase_source,
+    purchaseDate: toIsoDate(row.purchase_date),
+    condition: row.condition,
     shippingPence: sums.inbound_shipping,
     dutyPence: sums.import_duty,
     otherPence: sums.other,
@@ -203,7 +216,7 @@ export function valueItem(
     acquiredOn,
     ageDays,
     ageBucket: ageBucketFor(ageDays),
-    vatTreatment: vatTreatmentFor(purchasePence, row.purchase_source),
+    vatTreatment: vatTreatmentFor(purchasePence, row.purchase_source, sums.import_vat > 0 || sums.import_duty > 0),
   };
 }
 

@@ -64,6 +64,7 @@ export type SaleEconomics = {
   orderId: string;
   listingId: string;
   orderedAt: string;
+  shippedAt: string | null;
   status: string;
   country: string | null;
   taxMode: string | null;
@@ -232,6 +233,7 @@ export function saleEconomics(
     orderId: s.order_id,
     listingId: s.listing_id,
     orderedAt: isoDate(s.ordered_at),
+    shippedAt: s.shipped_at ? isoDate(s.shipped_at) : null,
     status: s.status,
     country: s.country_code,
     taxMode: s.tax_mode,
