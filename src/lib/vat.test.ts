@@ -40,6 +40,7 @@ function sale(over: Partial<SaleEconomics> = {}): SaleEconomics {
     stripeFeePence: null,
     platformFeesPence: 0,
     postageCostPence: 221,
+    pddpPence: 0,
     landedCostPence: 2000,
     costOfSalePence: 2000,
     grossProfitPence: null,

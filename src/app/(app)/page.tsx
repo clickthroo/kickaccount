@@ -11,7 +11,7 @@ const REPORTS = [
   { title: "VAT: margin scheme & GAS", href: "/reports/vat", body: "Margin scheme items over £500, Global Accounting Scheme totals, standard-rated sales." },
   { title: "Duties & import VAT", href: "/reports/duties", body: "Duty and import VAT charged, absorbed or passed on, by destination country." },
   { title: "IOSS & international", body: "EU sales up to €150 by member state for the monthly IOSS return; zero-rated exports." },
-  { title: "Profit & loss", body: "Built from the reports above." },
+  { title: "Profit & loss", href: "/reports/profit-loss", body: "Income, cost of sales and overheads, with direct and marketplace income side by side." },
 ];
 
 export default async function Dashboard() {

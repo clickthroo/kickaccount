@@ -9,6 +9,8 @@
 // friends): `amount_cents` is in the buyer's currency, so it's only used when
 // the order was in GBP and has no snapshot.
 
+import { pddpEstimatePence } from "./marketplace";
+
 // KickAccount's books start on this date (UK time): reports, the financial
 // year and VAT quarters run from here.
 export const BOOKS_START = "2026-01-01";
@@ -62,6 +64,11 @@ export type HouseSaleRow = {
   base_gbp_cents: number | null;
   display_currency: string | null;
   display_total_cents: number | null;
+  /** Buyer-currency units per £1 at checkout. */
+  fx_rate?: string | number | null;
+  /** The cost of the latest label bought for the order, and its service. */
+  label_cost_cents?: number | null;
+  label_service?: string | null;
 };
 
 export type StripeTxn = {
@@ -108,6 +115,8 @@ export type SaleEconomics = {
   stripeFeePence: number | null;
   platformFeesPence: number;
   postageCostPence: number | null;
+  /** Estimated duty and handling Royal Mail bills on a PDDP parcel to the EU. Not in grossProfitPence yet. */
+  pddpPence: number;
   landedCostPence: number | null;
   costOfSalePence: number | null;
   grossProfitPence: number | null;
@@ -130,8 +139,10 @@ function isoDate(v: Date | string): string {
 
 // Stripe transactions for each payment intent, split between the orders that
 // share it (a multi-item checkout) in proportion to each order's gross.
+type StripeOrder = Pick<HouseSaleRow, "order_id" | "payment_intent_id" | "base_gbp_cents" | "currency" | "amount_cents">;
+
 export function allocateStripe(
-  sales: HouseSaleRow[],
+  sales: StripeOrder[],
   txns: StripeTxn[],
 ): Map<string, { feePence: number; refundedPence: number }> {
   const byPi = new Map<string, StripeTxn[]>();
@@ -141,7 +152,7 @@ export function allocateStripe(
     list.push(t);
     byPi.set(t.payment_intent_id, list);
   }
-  const ordersByPi = new Map<string, HouseSaleRow[]>();
+  const ordersByPi = new Map<string, StripeOrder[]>();
   for (const s of sales) {
     if (!s.payment_intent_id) continue;
     const list = ordersByPi.get(s.payment_intent_id) ?? [];
@@ -182,7 +193,7 @@ export function allocateStripe(
   return out;
 }
 
-function grossOf(s: HouseSaleRow): number {
+function grossOf(s: StripeOrder): number {
   if (s.base_gbp_cents !== null) return s.base_gbp_cents;
   return s.currency.toUpperCase() === "GBP" ? s.amount_cents : 0;
 }
@@ -235,14 +246,14 @@ export function saleEconomics(
 
   // A refund before the order shipped: nothing was posted and the shirt
   // never left, so there's no postage or cost of sale.
-  const shipped = s.shipped_at !== null || s.shipment_cost_cents !== null;
+  const shipped = s.shipped_at !== null || s.shipment_cost_cents !== null || (s.label_cost_cents ?? null) !== null;
   const cancelledBeforeShipping = !shipped && grossPence > 0 && refundedPence >= grossPence;
 
   // The label's actual cost when bought, else the carrier quote at checkout
   // (still expected while the order waits to be posted).
   const postageCostPence = cancelledBeforeShipping
     ? 0
-    : (s.shipment_cost_cents ?? s.provider_shipping_cents ?? null);
+    : (s.label_cost_cents ?? s.shipment_cost_cents ?? s.provider_shipping_cents ?? null);
   if (postageCostPence === null) gaps.push("postage_cost");
 
   const landedCostPence = item?.landedCostPence ?? null;
@@ -289,6 +300,7 @@ export function saleEconomics(
     stripeFeePence: stripe ? stripe.feePence : null,
     platformFeesPence,
     postageCostPence,
+    pddpPence: cancelledBeforeShipping || !shipped ? 0 : pddpEstimatePence(s),
     landedCostPence,
     costOfSalePence,
     grossProfitPence,

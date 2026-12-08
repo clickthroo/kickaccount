@@ -17,6 +17,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <Link href="/reports/stock-valuation/snapshots" className="hover:text-foreground">
               Snapshots
             </Link>
+            <Link href="/reports/profit-loss" className="hover:text-foreground">
+              Profit &amp; loss
+            </Link>
+            <Link href="/overheads" className="hover:text-foreground">
+              Overheads
+            </Link>
             {hasRole(user, "owner") && (
               <Link href="/admin/users" className="hover:text-foreground">
                 Users

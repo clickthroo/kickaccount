@@ -1,5 +1,6 @@
 import "server-only";
 import { getVercelOidcToken } from "@vercel/oidc";
+import type { MarketplaceSaleRow } from "./marketplace";
 import type { HouseSaleRow } from "./sales";
 import type { KickioStockRow } from "./stock-valuation";
 
@@ -18,6 +19,7 @@ type Queries = {
     row: KickioStockItem;
   };
   sales: { params: { from: string; to: string }; row: HouseSaleRow };
+  marketplace_sales: { params: { from: string; to: string }; row: MarketplaceSaleRow };
 };
 
 async function query<Q extends keyof Queries>(name: Q, params: Queries[Q]["params"]): Promise<Queries[Q]["row"][]> {
@@ -42,4 +44,8 @@ export function kickioStockItems(params: Queries["stock_items"]["params"] = {}) 
 
 export function kickioSales(from: Date, to: Date) {
   return query("sales", { from: from.toISOString(), to: to.toISOString() });
+}
+
+export function kickioMarketplaceSales(from: Date, to: Date) {
+  return query("marketplace_sales", { from: from.toISOString(), to: to.toISOString() });
 }
