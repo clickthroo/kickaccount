@@ -1,7 +1,7 @@
 import { type Role, requireUser } from "@/lib/auth";
 import { accounts } from "@/lib/db";
 import { updateUser } from "./actions";
-import { InviteForm, ResetLoginForm } from "./link-forms";
+import { CreateUserForm, InviteForm, ResetLoginForm } from "./link-forms";
 
 export default async function UsersPage() {
   const me = await requireUser("owner");
@@ -23,7 +23,15 @@ export default async function UsersPage() {
         </p>
       </div>
       <section className="card p-4">
-        <h2 className="mb-3 font-medium">Invite someone</h2>
+        <h2 className="font-medium">Add a user with a password</h2>
+        <p className="mb-3 text-sm text-muted">
+          Creates the login straight away with an email and password you pass on to them.
+        </p>
+        <CreateUserForm />
+      </section>
+      <section className="card p-4">
+        <h2 className="font-medium">Or invite someone by link</h2>
+        <p className="mb-3 text-sm text-muted">They open the link and choose their own password.</p>
         <InviteForm />
       </section>
       <section className="card overflow-x-auto">

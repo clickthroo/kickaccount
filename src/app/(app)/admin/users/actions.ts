@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { audit, type Role, requireUser } from "@/lib/auth";
 import { accounts } from "@/lib/db";
+import { MIN_PASSWORD_LENGTH, temporaryPassword } from "@/lib/passwords";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
 const ROLES: Role[] = ["owner", "accountant", "viewer"];
@@ -48,6 +49,59 @@ export async function inviteUser(_prev: LinkResult, form: FormData): Promise<Lin
   revalidatePath("/admin/users");
   const link = `${origin}/auth/confirm?token_hash=${data.properties.hashed_token}&type=invite`;
   return { link, email };
+}
+
+export type CreateResult =
+  | { error: string }
+  | { email: string; password: string; generated: boolean; mustChange: boolean }
+  | null;
+
+// Creates a login with an email and password the owner passes on. Two-step
+// verification is still required: the new user sets up an authenticator app
+// at first sign-in. The password is returned once, never stored or logged.
+export async function createUserWithPassword(_prev: CreateResult, form: FormData): Promise<CreateResult> {
+  const owner = await requireUser("owner");
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const role = String(form.get("role") ?? "") as Role;
+  const typed = String(form.get("password") ?? "");
+  const mustChange = form.get("mustChange") === "on";
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Enter a valid email." };
+  if (!ROLES.includes(role)) return { error: "Choose a role." };
+  if (typed && typed.length < MIN_PASSWORD_LENGTH) {
+    return { error: `Use at least ${MIN_PASSWORD_LENGTH} characters, or leave it blank to generate one.` };
+  }
+  const password = typed || temporaryPassword();
+
+  const [existing] = await accounts()<{ user_id: string }[]>`
+    select user_id from accounting.app_users where email = ${email}
+  `;
+  if (existing) return { error: "That email already has a login. Use Reset login on their row instead." };
+
+  const admin = supabaseAdmin();
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error || !data.user) {
+    return {
+      error: /already|registered|exists/i.test(error?.message ?? "")
+        ? "That email already has a Supabase login (perhaps an unused invite). Use Create invite link for it instead."
+        : (error?.message ?? "Could not create the login."),
+    };
+  }
+  const userId = data.user.id;
+  try {
+    await accounts().begin(async (sql) => {
+      await sql`
+        insert into accounting.app_users (user_id, email, role, created_by, must_change_password)
+        values (${userId}, ${email}, ${role}, ${owner.id}, ${mustChange})
+      `;
+      await audit(owner.id, "users.create_with_password", { email, role, userId, mustChange, generated: !typed }, sql);
+    });
+  } catch (e) {
+    // Don't leave a Supabase login KickAccount doesn't know about.
+    await admin.auth.admin.deleteUser(userId);
+    throw e;
+  }
+  revalidatePath("/admin/users");
+  return { email, password, generated: !typed, mustChange };
 }
 
 // Issues a one-time link to set a new password, then clears the user's

@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { accounts, type Db } from "./db";
 import { supabaseServer } from "./supabase/server";
@@ -8,7 +9,11 @@ export type Role = "owner" | "accountant" | "viewer";
 
 const RANK: Record<Role, number> = { viewer: 1, accountant: 2, owner: 3 };
 
-export type AppUser = { id: string; email: string; role: Role };
+export type AppUser = { id: string; email: string; role: Role; mustChangePassword: boolean };
+
+// Set when someone follows a forgot-password link: once they're through
+// two-step verification they're sent to choose a new password.
+export const PASSWORD_RESET_COOKIE = "ka_pw_reset";
 
 export type SessionState =
   | { kind: "signed-out" }
@@ -28,12 +33,15 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal?.currentLevel !== "aal2") return { kind: "needs-mfa" };
 
-  const rows = await accounts()<{ email: string; role: Role }[]>`
-    select email, role from accounting.app_users
+  const rows = await accounts()<{ email: string; role: Role; must_change_password: boolean }[]>`
+    select email, role, must_change_password from accounting.app_users
     where user_id = ${data.user.id} and active
   `;
   if (rows.length === 0) return { kind: "not-authorised", email: data.user.email ?? "" };
-  return { kind: "ok", user: { id: data.user.id, email: rows[0].email, role: rows[0].role } };
+  return {
+    kind: "ok",
+    user: { id: data.user.id, email: rows[0].email, role: rows[0].role, mustChangePassword: rows[0].must_change_password },
+  };
 });
 
 // Who may set a password at /set-password: a session that has passed TOTP, or
@@ -54,6 +62,7 @@ export async function requireUser(minRole: Role = "viewer"): Promise<AppUser> {
   if (state.kind === "signed-out") redirect("/login");
   if (state.kind === "needs-mfa") redirect("/mfa");
   if (state.kind === "not-authorised") redirect("/not-authorised");
+  if (state.user.mustChangePassword || (await cookies()).has(PASSWORD_RESET_COOKIE)) redirect("/set-password");
   if (RANK[state.user.role] < RANK[minRole]) redirect("/not-authorised");
   return state.user;
 }
