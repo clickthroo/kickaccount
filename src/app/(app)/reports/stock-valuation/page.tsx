@@ -33,6 +33,10 @@ export default async function StockValuationPage({ searchParams }: PageProps<"/r
         </div>
       </div>
 
+      <section className="card p-4">
+        <ValueChart history={history} />
+      </section>
+
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Value at cost" value={formatGbp(totals.valueAtCostPence)} note={`${totals.costedUnits} costed units`} />
         <Stat label="Units in stock" value={String(totals.units)} note={`${totals.items} listings`} />
@@ -48,10 +52,6 @@ export default async function StockValuationPage({ searchParams }: PageProps<"/r
           note={`shortfall ${formatGbp(totals.belowCostShortfallPence)}`}
           warn={totals.belowCostItems > 0}
         />
-      </section>
-
-      <section className="card p-4">
-        <ValueChart history={history} />
       </section>
 
       {totals.uncostedUnits > 0 && (
