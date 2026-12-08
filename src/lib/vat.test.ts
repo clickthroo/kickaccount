@@ -8,6 +8,7 @@ import {
   quarterOf,
   quartersBetween,
   saleVat,
+  saleVatDue,
   vatSummary,
 } from "./vat";
 
@@ -28,6 +29,8 @@ function sale(over: Partial<SaleEconomics> = {}): SaleEconomics {
     buyerFeePence: 250,
     discountPence: 0,
     checkoutVatPence: 825,
+    vatPence: 825,
+    vatBasis: "checkout",
     dutyCollectedPence: 0,
     dutyAbsorbedPence: 0,
     netRevenuePence: 4124,
@@ -160,5 +163,18 @@ describe("vatSummary", () => {
     expect(s.outputVatPence).toBe(733 + 733 + 2 * 92);
     expect(s.checkoutVatPence).toBe(1650);
     expect(s.inputVat).toEqual({ retailerPence: 400, importPence: 500 });
+  });
+});
+
+describe("saleVatDue", () => {
+  it("charges a GAS shirt 1/6 of its own margin plus 20% of delivery and fees", () => {
+    // £44 shirt bought for £20: margin £24 → £4.00; delivery + fee £5.49 → £0.92.
+    expect(saleVatDue(saleVat(sale(), item()))).toBe(400 + 92);
+  });
+  it("owes nothing on a GAS shirt sold at a loss, except on delivery and fees", () => {
+    expect(saleVatDue(saleVat(sale(), item({ purchasePence: 5000 })))).toBe(92);
+  });
+  it("charges full VAT when there's no purchase record", () => {
+    expect(saleVatDue(saleVat(sale(), item({ purchasePence: null, vatTreatment: "unknown" })))).toBe(733 + 92);
   });
 });

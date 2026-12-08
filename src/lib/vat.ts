@@ -186,6 +186,18 @@ export function saleVat(e: SaleEconomics, item: ItemVatInfo | undefined): SaleVa
   };
 }
 
+// VAT due on one sale on its own, for profit figures. GAS is worked out on
+// the quarter as a whole, so a GAS shirt gets the margin-scheme figure for
+// its own margin: what the quarter's GAS VAT comes to once every shirt bought
+// has been sold. Delivery and fees are included.
+export function saleVatDue(v: SaleVat): number {
+  if (v.treatment === "gas") {
+    const margin = v.goodsPence - Math.round((v.purchasePence ?? 0) * v.keptShare);
+    return vatIn(Math.max(0, margin)) + v.otherVatPence;
+  }
+  return v.goodsVatPence + v.otherVatPence;
+}
+
 // ---------------------------------------------------------------- GAS
 
 export type GasQuarter = {
