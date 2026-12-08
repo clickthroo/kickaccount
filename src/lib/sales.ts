@@ -225,12 +225,21 @@ export function saleEconomics(
   const platformFeesPence =
     n(s.fee_cents) + n(s.application_fee_cents) + n(s.commission_gbp_cents) + n(s.authentication_fee_gbp_cents);
 
-  // The label's actual cost when bought, else the carrier quote at checkout.
-  const postageCostPence = s.shipment_cost_cents ?? s.provider_shipping_cents ?? null;
+  // A refund before the order shipped: nothing was posted and the shirt
+  // never left, so there's no postage or cost of sale.
+  const shipped = s.shipped_at !== null || s.shipment_cost_cents !== null;
+  const cancelledBeforeShipping = !shipped && grossPence > 0 && refundedPence >= grossPence;
+
+  // The label's actual cost when bought, else the carrier quote at checkout
+  // (still expected while the order waits to be posted).
+  const postageCostPence = cancelledBeforeShipping
+    ? 0
+    : (s.shipment_cost_cents ?? s.provider_shipping_cents ?? null);
   if (postageCostPence === null) gaps.push("postage_cost");
 
   const landedCostPence = item?.landedCostPence ?? null;
-  const returned = item?.backInStock === true;
+  // Back with us: never shipped, returned, or back in stock.
+  const returned = cancelledBeforeShipping || s.return_received_at !== null || item?.backInStock === true;
   const costOfSalePence = returned ? 0 : landedCostPence;
   if (!returned && landedCostPence === null) gaps.push("landed_cost");
 
