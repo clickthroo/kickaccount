@@ -30,6 +30,8 @@ export type MarketplaceSaleRow = {
   fx_rate: string | number | null;
   label_cost_cents: number | null;
   label_service: string | null;
+  seller_id?: string | null;
+  released_at?: Date | string | null;
 };
 
 export type MarketplaceEconomics = {
