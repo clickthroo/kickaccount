@@ -120,9 +120,11 @@ describe("saleVat", () => {
 });
 
 describe("purchaseFlags", () => {
-  it("flags new-with-tags shirts from private sellers", () => {
-    expect(purchaseFlags(item({ condition: "Brand New (With Tags)" }))).toEqual(["nwt_private"]);
-    expect(purchaseFlags(item({ condition: "Brand New (With Tags)", vatTreatment: "standard" }))).toEqual([]);
+  it("doesn't flag new-with-tags shirts bought without VAT: they qualify for GAS", () => {
+    expect(purchaseFlags(item({ condition: "Brand New (With Tags)" }))).toEqual([]);
+  });
+  it("flags a missing purchase source", () => {
+    expect(purchaseFlags(item({ purchaseSource: null }))).toEqual(["no_source"]);
   });
 });
 
@@ -164,7 +166,7 @@ describe("vatSummary", () => {
     expect(s.gas.vatPence).toBe(733);
     expect(s.outputVatPence).toBe(733 + 733 + 2 * 92);
     expect(s.checkoutVatPence).toBe(1650);
-    expect(s.inputVat).toEqual({ retailerPence: 400, importPence: 500 });
+    expect(s.inputVat).toEqual({ vatReceiptsPence: 400, importPence: 500 });
   });
 });
 

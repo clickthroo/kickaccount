@@ -6,6 +6,7 @@ import {
   toPence,
   valueStock,
   vatTreatmentFor,
+  supplierVatFor,
 } from "./stock-valuation";
 
 const asOf = new Date("2026-10-14T12:00:00Z");
@@ -119,13 +120,26 @@ describe("valueStock", () => {
   });
 });
 
+describe("supplierVatFor", () => {
+  it("reads whether the seller charged VAT from the purchase source", () => {
+    expect(supplierVatFor("retailer")).toBe("vat_charged");
+    expect(supplierVatFor("ebay")).toBe("no_vat");
+    expect(supplierVatFor(null)).toBe("unknown");
+  });
+});
+
 describe("vatTreatmentFor", () => {
   it("puts second-hand items up to £500 in GAS and dearer ones in the margin scheme", () => {
     expect(vatTreatmentFor(50000, "ebay")).toBe("gas");
     expect(vatTreatmentFor(50001, "vinted")).toBe("margin");
   });
-  it("treats retailer purchases as standard-rated", () => {
+  it("treats purchases where a VAT-registered seller charged VAT as standard-rated", () => {
     expect(vatTreatmentFor(60000, "retailer")).toBe("standard");
+    expect(vatTreatmentFor(3000, "Vat_Registered")).toBe("standard");
+  });
+  it("keeps new items bought without VAT in GAS", () => {
+    expect(vatTreatmentFor(3000, "marketplace")).toBe("gas");
+    expect(vatTreatmentFor(3000, "non_vat_business")).toBe("gas");
   });
   it("treats imported stock as standard-rated, never margin scheme", () => {
     expect(vatTreatmentFor(3000, "ebay", true)).toBe("standard");

@@ -59,8 +59,8 @@ export default async function VatReportPage({ searchParams }: PageProps<"/report
         />
         <Stat
           label="Input VAT (estimate)"
-          value={formatGbp(s.inputVat.retailerPence + s.inputVat.importPence)}
-          note="retailer invoices + import VAT recorded"
+          value={formatGbp(s.inputVat.vatReceiptsPence + s.inputVat.importPence)}
+          note="VAT receipts from VAT-registered sellers + import VAT"
         />
       </section>
 
@@ -198,10 +198,17 @@ export default async function VatReportPage({ searchParams }: PageProps<"/report
       <section className="card space-y-1 p-4 text-sm">
         <h2 className="font-medium">Rules used</h2>
         <ul className="list-disc space-y-1 pl-5 text-muted">
-          <li>Second-hand shirts bought for £500 or less: Global Accounting Scheme, whatever they sell for.</li>
-          <li>Shirts bought for over £500: margin scheme, VAT on (sale − purchase) × 1/6, nothing on a loss.</li>
-          <li>New stock from VAT-registered retailers and imported stock: standard VAT; no margin scheme.</li>
-          <li>New with tags from private sellers: treated as GAS/margin but flagged (not confirmed by HMRC).</li>
+          <li>
+            VAT follows the seller, not whether the shirt is new. Bought without VAT being charged (private sellers,
+            eBay/Vinted sellers and businesses that aren&apos;t VAT-registered, dealers selling under the margin scheme),
+            new or used: Global Accounting Scheme for £500 or less, whatever it sells for.
+          </li>
+          <li>Bought that way for over £500: margin scheme, VAT on (sale − purchase) × 1/6, nothing on a loss.</li>
+          <li>
+            Bought from a VAT-registered seller who charged VAT (purchase source &ldquo;retailer&rdquo;), and imported
+            stock: standard VAT on the sale; the VAT on the receipt is reclaimed. Keep the VAT receipt.
+          </li>
+          <li>No purchase source recorded: treated as bought without VAT, and flagged.</li>
           <li>EU and other overseas sales: zero-rated with proof of export. EU up to €150 goes through IOSS.</li>
           <li>To confirm: delivery charges and the buyer fee are taxed at 20%; VAT quarters are calendar quarters.</li>
         </ul>

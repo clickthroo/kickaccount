@@ -5,10 +5,12 @@
 // - Second-hand shirts bought for up to £500 each: GAS, whatever they sell for.
 //   Bulk buys qualify when each shirt's own value is under £500 and recorded.
 // - Shirts bought for more than £500: item-by-item margin scheme.
-// - New stock from VAT-registered retailers, and imported stock: standard VAT
-//   accounting (import VAT reclaimed; no margin scheme).
-// - New-with-tags shirts from private sellers: GAS / margin scheme. Low risk
-//   but not confirmed by HMRC, so they're flagged.
+// - Bought from a VAT-registered seller who charged VAT (new or used), and
+//   imported stock: standard VAT accounting (VAT on the receipt and import
+//   VAT reclaimed; no margin scheme).
+// - Bought without VAT being charged — private sellers, marketplace sellers
+//   and businesses that aren't VAT-registered, dealers selling under the
+//   margin scheme: GAS / margin scheme, new with tags included.
 // - Sales to the EU and the rest of the world: zero-rated with proof of
 //   export. EU consignments up to €150 go through IOSS (IOSS report).
 //
@@ -18,29 +20,24 @@
 // amount.
 import type { SaleEconomics } from "./sales";
 import type { ValuedItem, VatTreatment } from "./stock-valuation";
+import { supplierVatFor } from "./stock-valuation";
 
 // Months in which the VAT quarters end. ASSUMPTION: calendar quarters
 // (March, June, September, December) until the VAT registration stagger is
 // confirmed.
 export const VAT_QUARTER_END_MONTHS = [3, 6, 9, 12] as const;
 
-const NWT = /new.*tags/i;
-
 export type PurchaseFlag =
   | "no_cost" // no purchase price: treatment can't be decided
   | "no_source" // where it was bought isn't recorded
   | "no_purchase_date" // can't be placed in a GAS period
-  | "nwt_private" // new with tags from a private seller: GAS/margin, not HMRC-confirmed
   | "margin_check"; // bought for over £500: margin scheme to be confirmed per item
 
-export function purchaseFlags(i: Pick<ValuedItem, "purchasePence" | "purchaseSource" | "purchaseDate" | "condition" | "vatTreatment">): PurchaseFlag[] {
+export function purchaseFlags(i: Pick<ValuedItem, "purchasePence" | "purchaseSource" | "purchaseDate" | "vatTreatment">): PurchaseFlag[] {
   const flags: PurchaseFlag[] = [];
   if (i.purchasePence === null) flags.push("no_cost");
   if (!i.purchaseSource) flags.push("no_source");
   if (!i.purchaseDate) flags.push("no_purchase_date");
-  if ((i.vatTreatment === "gas" || i.vatTreatment === "margin") && i.condition && NWT.test(i.condition)) {
-    flags.push("nwt_private");
-  }
   if (i.vatTreatment === "margin") flags.push("margin_check");
   return flags;
 }
@@ -251,7 +248,7 @@ export type VatSummary = {
   zeroRated: { export: { sales: number; goodsPence: number }; ioss: { sales: number; goodsPence: number } };
   byTreatment: Record<string, { sales: number; goodsPence: number; vatPence: number }>;
   /** Input VAT to reclaim, estimated from purchases recorded in the quarter. */
-  inputVat: { retailerPence: number; importPence: number };
+  inputVat: { vatReceiptsPence: number; importPence: number };
   flags: Record<SaleFlag, number>;
 };
 
@@ -276,7 +273,7 @@ export function vatSummary(
     checkoutVatPence: 0,
     zeroRated: { export: { sales: 0, goodsPence: 0 }, ioss: { sales: 0, goodsPence: 0 } },
     byTreatment,
-    inputVat: { retailerPence: 0, importPence: 0 },
+    inputVat: { vatReceiptsPence: 0, importPence: 0 },
     flags,
   };
   for (const v of sales) {
@@ -300,8 +297,10 @@ export function vatSummary(
 
   for (const p of purchases) {
     if (!p.purchaseDate || p.purchaseDate < quarter.from || p.purchaseDate >= quarter.to) continue;
-    if (p.vatTreatment === "standard" && p.purchasePence !== null && p.purchaseSource?.toLowerCase() === "retailer") {
-      s.inputVat.retailerPence += vatIn(p.purchasePence);
+    // ASSUMPTION: VAT on a VAT-registered seller's receipt is 1/6 of the
+    // price paid, until the receipt's own VAT figure is recorded.
+    if (p.vatTreatment === "standard" && p.purchasePence !== null && supplierVatFor(p.purchaseSource) === "vat_charged") {
+      s.inputVat.vatReceiptsPence += vatIn(p.purchasePence);
     }
     s.inputVat.importPence += p.importVatPence;
   }

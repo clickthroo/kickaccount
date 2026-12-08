@@ -1,9 +1,9 @@
-import type { VatTreatment } from "./stock-valuation";
+import type { SupplierVat, VatTreatment } from "./stock-valuation";
 
 export const VAT_LABELS: Record<VatTreatment, string> = {
   gas: "Global Accounting Scheme",
   margin: "Margin scheme (item > £500)",
-  standard: "Standard VAT (retailer or imported)",
+  standard: "Standard VAT (seller charged VAT, or imported)",
   unknown: "Unknown (no cost)",
 };
 
@@ -21,3 +21,9 @@ export const COMPONENT_LABELS = {
   import_vat: "Import VAT (not in cost)",
   other: "Other cost",
 } as const;
+
+export const SUPPLIER_VAT_LABELS: Record<SupplierVat, string> = {
+  vat_charged: "Yes: VAT-registered seller (keep the VAT receipt)",
+  no_vat: "No: private, marketplace or non-VAT-registered seller",
+  unknown: "Not recorded (treated as no VAT)",
+};
