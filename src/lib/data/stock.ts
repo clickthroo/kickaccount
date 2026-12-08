@@ -2,7 +2,7 @@ import "server-only";
 import { accounts, type Db } from "../db";
 import { kickioSales, kickioStockItems } from "../kickio";
 import { isTestOrder } from "../sales";
-import { historyDates, type HistoryPoint, stockHistory } from "../stock-history";
+import { dailySnapshotDate, historyDates, type HistoryPoint, stockHistory } from "../stock-history";
 import {
   type CostComponentKind,
   type CostComponentRow,
@@ -43,7 +43,10 @@ export async function liveValuation(asOf = new Date()) {
 
 export type ValuationHistory = {
   points: HistoryPoint[];
+  /** Snapshots taken by hand, e.g. at month end. */
   snapshots: { id: string; label: string; date: string; valuePence: number }[];
+  /** The automatic end-of-day snapshots: the value as recorded on each day. */
+  daily: { date: string; valuePence: number; units: number }[];
 };
 
 // Stock value at cost for every day since the first item was acquired, worked
@@ -85,6 +88,7 @@ function buildHistory(
     now,
   );
   const snapshots = snaps
+    .filter((s) => s.kind === "manual")
     .map((s) => ({
       id: s.id,
       label: s.label,
@@ -92,7 +96,11 @@ function buildHistory(
       valuePence: s.totals.valueAtCostPence,
     }))
     .reverse();
-  return { points, snapshots };
+  const daily = snaps
+    .filter((s) => s.kind === "daily" && s.as_of_date !== null)
+    .map((s) => ({ date: s.as_of_date as string, valuePence: s.totals.valueAtCostPence, units: s.totals.units }))
+    .reverse();
+  return { points, snapshots, daily };
 }
 
 export type StockItemDetail = {
@@ -166,12 +174,29 @@ export async function listingExists(listingId: string): Promise<boolean> {
 }
 
 export async function createSnapshot(label: string, userId: string) {
+  return writeSnapshot({ label, userId, kind: "manual", asOfDate: null });
+}
+
+// The automatic end-of-day snapshot. Runs once per day: a second run for the
+// same day does nothing.
+export async function takeDailySnapshot(now = new Date()) {
+  const asOfDate = dailySnapshotDate(now);
+  const [existing] = await accounts()<{ id: string }[]>`
+    select id from accounting.stock_valuation_snapshots where kind = 'daily' and as_of_date = ${asOfDate}
+  `;
+  if (existing) return { id: existing.id, asOfDate, created: false, items: 0 };
+  const label = `Daily: ${new Date(`${asOfDate}T12:00:00Z`).toLocaleDateString("en-GB", { dateStyle: "medium" })}`;
+  const snap = await writeSnapshot({ label, userId: null, kind: "daily", asOfDate });
+  return { ...snap, asOfDate, created: true };
+}
+
+async function writeSnapshot(input: { label: string; userId: string | null; kind: "manual" | "daily"; asOfDate: string | null }) {
   const { items, totals } = await liveValuation();
   const sql = accounts();
   return sql.begin(async (tx) => {
     const [snap] = await tx<{ id: string }[]>`
-      insert into accounting.stock_valuation_snapshots (taken_by, label, totals)
-      values (${userId}, ${label}, ${tx.json(totals as never)})
+      insert into accounting.stock_valuation_snapshots (taken_by, label, totals, kind, as_of_date)
+      values (${input.userId}, ${input.label}, ${tx.json(totals as never)}, ${input.kind}, ${input.asOfDate})
       returning id
     `;
     const lines = items.map((i) => ({
@@ -201,16 +226,20 @@ export async function createSnapshot(label: string, userId: string) {
 export type SnapshotSummary = {
   id: string;
   label: string;
+  kind: "manual" | "daily";
+  as_of_date: string | null;
   taken_at: Date;
   taken_by_email: string | null;
   totals: ReturnType<typeof totalsFor>;
 };
 
-export async function listSnapshots(): Promise<SnapshotSummary[]> {
-  return accounts()<SnapshotSummary[]>`
-    select s.id, s.label, s.taken_at, u.email as taken_by_email, s.totals
+export async function listSnapshots(kind?: "manual" | "daily"): Promise<SnapshotSummary[]> {
+  const sql = accounts();
+  return sql<SnapshotSummary[]>`
+    select s.id, s.label, s.kind, s.as_of_date::text as as_of_date, s.taken_at, u.email as taken_by_email, s.totals
     from accounting.stock_valuation_snapshots s
     left join accounting.app_users u on u.user_id = s.taken_by
+    ${kind ? sql`where s.kind = ${kind}` : sql``}
     order by s.taken_at desc
   `;
 }
@@ -235,7 +264,7 @@ export type SnapshotLine = {
 export async function getSnapshot(id: string) {
   const sql = accounts();
   const [snap] = await sql<SnapshotSummary[]>`
-    select s.id, s.label, s.taken_at, u.email as taken_by_email, s.totals
+    select s.id, s.label, s.kind, s.as_of_date::text as as_of_date, s.taken_at, u.email as taken_by_email, s.totals
     from accounting.stock_valuation_snapshots s
     left join accounting.app_users u on u.user_id = s.taken_by
     where s.id = ${id}

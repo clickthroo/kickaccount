@@ -3,17 +3,36 @@ import { requireUser } from "@/lib/auth";
 import { listSnapshots } from "@/lib/data/stock";
 import { formatGbp } from "@/lib/stock-valuation";
 
-export default async function SnapshotsPage() {
+export default async function SnapshotsPage({ searchParams }: PageProps<"/reports/stock-valuation/snapshots">) {
   await requireUser();
-  const snapshots = await listSnapshots();
+  const kind = (await searchParams).kind === "daily" ? "daily" : "manual";
+  const snapshots = await listSnapshots(kind);
   return (
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-semibold">Stock valuation snapshots</h1>
         <p className="text-sm text-muted">
-          Frozen copies of the valuation (e.g. at each month end). They can&apos;t be edited or deleted.
+          Frozen copies of the valuation. They can&apos;t be edited or deleted. One is also taken automatically at
+          the end of every day.
         </p>
       </div>
+      <nav className="flex gap-2 text-sm">
+        {(
+          [
+            ["manual", "Taken by hand"],
+            ["daily", "Daily (automatic)"],
+          ] as const
+        ).map(([k, label]) => (
+          <Link
+            key={k}
+            href={k === "daily" ? "/reports/stock-valuation/snapshots?kind=daily" : "/reports/stock-valuation/snapshots"}
+            aria-current={kind === k ? "page" : undefined}
+            className={`rounded-md border px-3 py-1 ${kind === k ? "border-foreground font-medium" : "border-border text-muted"}`}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
@@ -37,7 +56,7 @@ export default async function SnapshotsPage() {
                 <td className="px-3 py-2">
                   {s.taken_at.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" })}
                 </td>
-                <td className="px-3 py-2">{s.taken_by_email ?? "—"}</td>
+                <td className="px-3 py-2">{s.taken_by_email ?? "Automatic"}</td>
                 <td className="num px-3 py-2">{s.totals.units}</td>
                 <td className="num px-3 py-2">{s.totals.uncostedUnits}</td>
                 <td className="num px-3 py-2 font-medium">{formatGbp(s.totals.valueAtCostPence)}</td>
@@ -46,7 +65,7 @@ export default async function SnapshotsPage() {
             {snapshots.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-3 py-6 text-center text-muted">
-                  No snapshots yet. Take one from the stock valuation report.
+                  {kind === "daily" ? "No daily snapshots yet. The first is taken tonight." : "No snapshots yet. Take one from the stock valuation report."}
                 </td>
               </tr>
             )}
