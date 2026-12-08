@@ -108,3 +108,10 @@ export function stockHistory(
     return { date, valuePence, units, uncostedUnits };
   });
 }
+
+// London day a daily snapshot stands for. The cron runs during the 23:00 UTC
+// hour, which is 23:xx in winter and 00:xx the next day in summer; an hour
+// back lands on the day being closed either way.
+export function dailySnapshotDate(now = new Date()): string {
+  return new Date(now.getTime() - 3_600_000).toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+}

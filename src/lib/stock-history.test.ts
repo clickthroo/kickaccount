@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { historyDates, stockHistory } from "./stock-history";
+import { dailySnapshotDate, historyDates, stockHistory } from "./stock-history";
 import type { KickioStockRow } from "./stock-valuation";
 
 const row = (over: Partial<KickioStockRow> = {}): KickioStockRow => ({
@@ -65,5 +65,13 @@ describe("stockHistory", () => {
       ["2026-06-10"],
     );
     expect(pts[0]).toEqual({ date: "2026-06-10", valuePence: 2350, units: 2, uncostedUnits: 1 });
+  });
+});
+
+describe("dailySnapshotDate", () => {
+  it("closes the London day whether the cron runs at 23:xx GMT or 00:xx BST", () => {
+    expect(dailySnapshotDate(new Date("2026-12-08T23:41:00Z"))).toBe("2026-12-08");
+    expect(dailySnapshotDate(new Date("2026-07-08T23:41:00Z"))).toBe("2026-07-08"); // 00:41 BST on the 9th
+    expect(dailySnapshotDate(new Date("2026-07-08T23:05:00Z"))).toBe("2026-07-08");
   });
 });

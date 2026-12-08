@@ -22,7 +22,7 @@ export default async function SnapshotPage({ params }: PageProps<"/reports/stock
           <p className="text-sm text-muted">
             Taken{" "}
             {snapshot.taken_at.toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/London" })}{" "}
-            by {snapshot.taken_by_email ?? "unknown"}.
+            {snapshot.taken_by_email ? `by ${snapshot.taken_by_email}` : "automatically (end of day)"}.
           </p>
         </div>
         <a href={`/reports/stock-valuation/snapshots/${id}/export`} className="btn btn-secondary">

@@ -12,6 +12,8 @@
   --warn-bg: #fff7ed;
   --ok: #166534;
   --ok-bg: #f0fdf4;
+  --series-1: #15803d;
+  --series-2: #2563eb;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -27,6 +29,8 @@
     --warn-bg: #2a1a0e;
     --ok: #86efac;
     --ok-bg: #0f2417;
+    --series-1: #16a34a;
+    --series-2: #3b82f6;
   }
 }
 
@@ -42,6 +46,8 @@
   --color-warn-bg: var(--warn-bg);
   --color-ok: var(--ok);
   --color-ok-bg: var(--ok-bg);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
