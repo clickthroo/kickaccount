@@ -9,6 +9,10 @@
 // friends): `amount_cents` is in the buyer's currency, so it's only used when
 // the order was in GBP and has no snapshot.
 
+// Kickio opened for business on this date (UK time). Earlier orders were
+// tests: they're left out of every report.
+export const TRADING_START = "2026-11-11";
+
 export type HouseSaleRow = {
   order_id: string;
   listing_id: string;
