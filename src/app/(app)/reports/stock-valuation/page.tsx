@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { hasRole, requireUser } from "@/lib/auth";
-import { liveValuation } from "@/lib/data/stock";
+import { valuationWithHistory } from "@/lib/data/stock";
 import { VAT_LABELS, VAT_SHORT } from "@/lib/labels";
 import { filterStock, filtersToQuery, parseStockFilters } from "@/lib/stock-filters";
 import { AGE_BUCKETS, formatGbp, IN_STOCK_STATUSES, type VatTreatment } from "@/lib/stock-valuation";
 import { SnapshotForm } from "./snapshot-form";
+import { ValueChart } from "./value-chart";
 
 export default async function StockValuationPage({ searchParams }: PageProps<"/reports/stock-valuation">) {
   const user = await requireUser();
   const filters = parseStockFilters(await searchParams);
-  const { asOf, items, totals } = await liveValuation();
+  const { asOf, items, totals, history } = await valuationWithHistory();
   const shown = filterStock(items, filters);
   const costedPct = totals.units ? Math.round((totals.costedUnits / totals.units) * 100) : 0;
 
@@ -47,6 +48,10 @@ export default async function StockValuationPage({ searchParams }: PageProps<"/r
           note={`shortfall ${formatGbp(totals.belowCostShortfallPence)}`}
           warn={totals.belowCostItems > 0}
         />
+      </section>
+
+      <section className="card p-4">
+        <ValueChart history={history} />
       </section>
 
       {totals.uncostedUnits > 0 && (
@@ -183,8 +188,9 @@ export default async function StockValuationPage({ searchParams }: PageProps<"/r
       <p className="text-xs text-muted">
         Showing {shown.length} of {items.length} listings. In stock = Kickio Direct listings with status{" "}
         {IN_STOCK_STATUSES.join(", ")} and quantity above zero. VAT treatment is a guide from the purchase source and
-        price: retailer purchases are standard-rated; second-hand items up to £500 fall under GAS, over £500 under the
-        item-by-item margin scheme.
+        price: bought from a VAT-registered seller who charged VAT is standard-rated; bought without VAT (new or used) up
+        to £500 falls under GAS, over £500 under the item-by-item margin scheme. The chart works each past day out from
+        Kickio&apos;s check-in, order and deletion dates, valuing every item at today&apos;s landed cost.
       </p>
     </div>
   );

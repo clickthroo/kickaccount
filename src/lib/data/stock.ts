@@ -1,6 +1,8 @@
 import "server-only";
 import { accounts, type Db } from "../db";
-import { kickioStockItems } from "../kickio";
+import { kickioSales, kickioStockItems } from "../kickio";
+import { isTestOrder } from "../sales";
+import { historyDates, type HistoryPoint, stockHistory } from "../stock-history";
 import {
   type CostComponentKind,
   type CostComponentRow,
@@ -37,6 +39,60 @@ export async function liveValuation(asOf = new Date()) {
   const [rows, components] = await Promise.all([loadStockRows(), loadActiveComponents()]);
   const items = valueStock(rows, components, asOf);
   return { asOf, items, totals: totalsFor(items) };
+}
+
+export type ValuationHistory = {
+  points: HistoryPoint[];
+  snapshots: { id: string; label: string; date: string; valuePence: number }[];
+};
+
+// Stock value at cost for every day since the first item was acquired, worked
+// back from Kickio's listings and orders, plus the snapshots taken on the way.
+// The live valuation and its history, from one read of Kickio's listings.
+export async function valuationWithHistory(now = new Date()) {
+  const [rows, components, sales, snaps] = await Promise.all([
+    kickioStockItems(),
+    loadActiveComponents(),
+    kickioSales(new Date("2020-01-01T00:00:00Z"), now),
+    listSnapshots(),
+  ]);
+  const items = valueStock(rows, components, now);
+  return {
+    asOf: now,
+    items,
+    totals: totalsFor(items),
+    history: buildHistory(rows, components, sales, snaps, now),
+  };
+}
+
+function buildHistory(
+  rows: KickioStockRow[],
+  components: CostComponentRow[],
+  sales: Awaited<ReturnType<typeof kickioSales>>,
+  snaps: SnapshotSummary[],
+  now: Date,
+): ValuationHistory {
+  const today = now.toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const firstAcquired = rows
+    .map((r) => r.purchase_date ?? r.checked_in_at ?? r.created_at)
+    .map((d) => new Date(d).toLocaleDateString("en-CA", { timeZone: "Europe/London" }))
+    .reduce((a, b) => (b < a ? b : a), today);
+  const points = stockHistory(
+    rows,
+    components,
+    sales.filter((s) => !isTestOrder(s)),
+    historyDates(firstAcquired, today),
+    now,
+  );
+  const snapshots = snaps
+    .map((s) => ({
+      id: s.id,
+      label: s.label,
+      date: new Date(s.taken_at).toLocaleDateString("en-CA", { timeZone: "Europe/London" }),
+      valuePence: s.totals.valueAtCostPence,
+    }))
+    .reverse();
+  return { points, snapshots };
 }
 
 export type StockItemDetail = {
