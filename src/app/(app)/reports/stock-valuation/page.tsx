@@ -54,6 +54,10 @@ export default async function StockValuationPage({ searchParams }: PageProps<"/r
         />
       </section>
 
+      <section className="card p-4">
+        <ValueChart history={history} />
+      </section>
+
       {totals.uncostedUnits > 0 && (
         <p className="rounded-md bg-warn-bg p-3 text-sm text-warn">
           {totals.uncostedUnits} units have no purchase price in Kickio, so they are not in the value above. Open an
