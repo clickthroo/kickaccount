@@ -20,6 +20,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <Link href="/reports/profit-loss" className="hover:text-foreground">
               Profit &amp; loss
             </Link>
+            <Link href="/reports/stripe" className="hover:text-foreground">
+              Stripe
+            </Link>
             <Link href="/overheads" className="hover:text-foreground">
               Overheads
             </Link>

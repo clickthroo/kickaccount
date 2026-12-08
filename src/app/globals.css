@@ -10,6 +10,8 @@
   --accent-fg: #ffffff;
   --warn: #9a3412;
   --warn-bg: #fff7ed;
+  --ok: #166534;
+  --ok-bg: #f0fdf4;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -23,6 +25,8 @@
     --accent-fg: #0b1a10;
     --warn: #fdba74;
     --warn-bg: #2a1a0e;
+    --ok: #86efac;
+    --ok-bg: #0f2417;
   }
 }
 
@@ -36,6 +40,8 @@
   --color-accent-fg: var(--accent-fg);
   --color-warn: var(--warn);
   --color-warn-bg: var(--warn-bg);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
