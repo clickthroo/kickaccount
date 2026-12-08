@@ -99,6 +99,8 @@ export type SaleEconomics = {
   vatBasis: "scheme" | "checkout";
   /** Duty collected from the buyer (DDP), and duty Kickio absorbed. */
   dutyCollectedPence: number;
+  /** The goods value declared to customs, GBP. */
+  customsGoodsPence: number;
   dutyAbsorbedPence: number;
   netRevenuePence: number;
   refundedPence: number;
@@ -279,6 +281,7 @@ export function saleEconomics(
     vatPence: vatInGross,
     vatBasis: schemeVatPence !== undefined ? "scheme" : "checkout",
     dutyCollectedPence,
+    customsGoodsPence: n(s.customs_goods_gbp_cents),
     dutyAbsorbedPence,
     netRevenuePence,
     refundedPence,
