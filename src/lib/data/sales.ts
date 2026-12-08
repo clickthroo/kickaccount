@@ -1,7 +1,8 @@
 import "server-only";
 import { accounts } from "../db";
 import { kickioSales, kickioStockItems } from "../kickio";
-import { allocateStripe, saleEconomics, type SaleEconomics, type StripeTxn } from "../sales";
+import { allocateStripe, saleEconomics, type SaleEconomics, isTestOrder, type StripeTxn, TRADING_START } from "../sales";
+import { londonMidnight } from "../sales-report";
 import { isInStock, valueItem } from "../stock-valuation";
 import { loadActiveComponents } from "./stock";
 
@@ -9,7 +10,11 @@ import { loadActiveComponents } from "./stock";
 // and each item's landed cost: the shared input for the sales, VAT, duty and
 // IOSS reports.
 export async function loadSaleEconomics(from: Date, to: Date): Promise<SaleEconomics[]> {
-  const sales = await kickioSales(from, to);
+  // Orders before Kickio opened were tests and aren't part of the accounts.
+  const opened = londonMidnight(TRADING_START);
+  if (from < opened) from = opened;
+  if (from >= to) return [];
+  const sales = (await kickioSales(from, to)).filter((s) => !isTestOrder(s));
   if (sales.length === 0) return [];
 
   const listingIds = [...new Set(sales.map((s) => s.listing_id))];

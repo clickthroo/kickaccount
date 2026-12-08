@@ -9,6 +9,22 @@
 // friends): `amount_cents` is in the buyer's currency, so it's only used when
 // the order was in GBP and has no snapshot.
 
+// KickAccount's books start on this date (UK time): reports, the financial
+// year and VAT quarters run from here.
+export const BOOKS_START = "2026-01-01";
+
+// Kickio opened for business on this date (UK time). Earlier orders were
+// tests: they're left out of every report.
+export const TRADING_START = "2026-11-10";
+
+// Listings used only for test orders; their orders are left out whatever the
+// date. 8ad773ed: the £1 "1960-61 2 de Mayo Away Shirt".
+export const TEST_LISTING_IDS = new Set(["8ad773ed-ff15-4bf9-8ac0-8004d21914d5"]);
+
+export function isTestOrder(s: Pick<HouseSaleRow, "listing_id">): boolean {
+  return TEST_LISTING_IDS.has(s.listing_id);
+}
+
 export type HouseSaleRow = {
   order_id: string;
   listing_id: string;
@@ -64,6 +80,7 @@ export type SaleEconomics = {
   orderId: string;
   listingId: string;
   orderedAt: string;
+  shippedAt: string | null;
   status: string;
   country: string | null;
   taxMode: string | null;
@@ -208,12 +225,21 @@ export function saleEconomics(
   const platformFeesPence =
     n(s.fee_cents) + n(s.application_fee_cents) + n(s.commission_gbp_cents) + n(s.authentication_fee_gbp_cents);
 
-  // The label's actual cost when bought, else the carrier quote at checkout.
-  const postageCostPence = s.shipment_cost_cents ?? s.provider_shipping_cents ?? null;
+  // A refund before the order shipped: nothing was posted and the shirt
+  // never left, so there's no postage or cost of sale.
+  const shipped = s.shipped_at !== null || s.shipment_cost_cents !== null;
+  const cancelledBeforeShipping = !shipped && grossPence > 0 && refundedPence >= grossPence;
+
+  // The label's actual cost when bought, else the carrier quote at checkout
+  // (still expected while the order waits to be posted).
+  const postageCostPence = cancelledBeforeShipping
+    ? 0
+    : (s.shipment_cost_cents ?? s.provider_shipping_cents ?? null);
   if (postageCostPence === null) gaps.push("postage_cost");
 
   const landedCostPence = item?.landedCostPence ?? null;
-  const returned = item?.backInStock === true;
+  // Back with us: never shipped, returned, or back in stock.
+  const returned = cancelledBeforeShipping || s.return_received_at !== null || item?.backInStock === true;
   const costOfSalePence = returned ? 0 : landedCostPence;
   if (!returned && landedCostPence === null) gaps.push("landed_cost");
 
@@ -232,6 +258,7 @@ export function saleEconomics(
     orderId: s.order_id,
     listingId: s.listing_id,
     orderedAt: isoDate(s.ordered_at),
+    shippedAt: s.shipped_at ? isoDate(s.shipped_at) : null,
     status: s.status,
     country: s.country_code,
     taxMode: s.tax_mode,

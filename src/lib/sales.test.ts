@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allocateStripe, type HouseSaleRow, saleEconomics, type StripeTxn } from "./sales";
+import { allocateStripe, type HouseSaleRow, isTestOrder, saleEconomics, type StripeTxn } from "./sales";
 
 // Shaped like a real Kickio Direct UK order: £44 shirt + £2.99 shipping +
 // £2.50 buyer fee = £49.49, VAT 1/6 of the total.
@@ -101,7 +101,7 @@ describe("saleEconomics", () => {
 
   it("reverses a refunded sale, keeping Stripe's fee as a cost", () => {
     const e = saleEconomics(
-      sale({ status: "refunded" }),
+      sale({ status: "refunded", shipped_at: "2026-11-03T10:00:00Z" }),
       { feePence: 95, refundedPence: 4949 },
       { landedCostPence: 2000, backInStock: true },
     );
@@ -115,6 +115,37 @@ describe("saleEconomics", () => {
     const e = saleEconomics(sale({ status: "refunded" }), undefined, { landedCostPence: 2000, backInStock: true });
     expect(e.refundedPence).toBe(4949);
     expect(e.refundSource).toBe("status");
+  });
+
+  it("charges no postage or cost on a refund before shipping, even if the listing was removed", () => {
+    const e = saleEconomics(sale({ status: "refunded" }), undefined, { landedCostPence: 2000, backInStock: false });
+    expect(e.postageCostPence).toBe(0);
+    expect(e.costOfSalePence).toBe(0);
+    expect(e.grossProfitPence).toBe(0);
+  });
+
+  it("charges postage and cost when a refunded order shipped and didn't come back", () => {
+    const e = saleEconomics(
+      sale({ status: "refunded", shipped_at: "2026-11-03T10:00:00Z" }),
+      undefined,
+      { landedCostPence: 2000, backInStock: false },
+    );
+    expect(e.postageCostPence).toBe(221);
+    expect(e.grossProfitPence).toBe(-221 - 2000);
+  });
+
+  it("charges postage but not cost when a shipped order was returned", () => {
+    const e = saleEconomics(
+      sale({ status: "refunded", shipped_at: "2026-11-03T10:00:00Z", return_received_at: "2026-11-09T10:00:00Z" }),
+      undefined,
+      { landedCostPence: 2000, backInStock: false },
+    );
+    expect(e.costOfSalePence).toBe(0);
+    expect(e.grossProfitPence).toBe(-221);
+  });
+
+  it("keeps the postage quote for a paid order not yet posted", () => {
+    expect(saleEconomics(sale({ status: "paid" }), undefined, { landedCostPence: 2000, backInStock: false }).postageCostPence).toBe(221);
   });
 
   it("flags a missing landed cost instead of guessing", () => {
@@ -144,5 +175,12 @@ describe("allocateStripe", () => {
   it("ignores non-GBP balance transactions", () => {
     const m = allocateStripe([sale()], [{ ...charge("pi_1", 100, 9), currency: "eur" }]);
     expect(m.get("o1")).toBeUndefined();
+  });
+});
+
+describe("isTestOrder", () => {
+  it("picks out orders for the £1 test listing", () => {
+    expect(isTestOrder({ listing_id: "8ad773ed-ff15-4bf9-8ac0-8004d21914d5" })).toBe(true);
+    expect(isTestOrder({ listing_id: "l1" })).toBe(false);
   });
 });
