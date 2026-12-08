@@ -11,7 +11,7 @@
 
 // Kickio opened for business on this date (UK time). Earlier orders were
 // tests: they're left out of every report.
-export const TRADING_START = "2026-11-11";
+export const TRADING_START = "2026-11-10";
 
 export type HouseSaleRow = {
   order_id: string;
