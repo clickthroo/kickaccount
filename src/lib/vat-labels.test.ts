@@ -14,8 +14,8 @@ describe("parseQuarter", () => {
 });
 
 describe("recentQuarters", () => {
-  it("lists eight quarters back from now", () => {
+  it("lists the quarters since the books started", () => {
     const qs = recentQuarters(now).map((q) => q.key);
-    expect(qs).toEqual(["2026-12", "2026-09", "2026-06", "2026-03", "2025-12", "2025-09", "2025-06", "2025-03"]);
+    expect(qs).toEqual(["2026-12", "2026-09", "2026-06", "2026-03"]);
   });
 });

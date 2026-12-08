@@ -3,7 +3,7 @@
 // Pure functions over SaleEconomics rows (sales.ts). Periods are UK local
 // dates: a month runs from 00:00 Europe/London on the 1st, so a sale at
 // 00:30 BST on 1 June counts in June, not May.
-import type { SaleEconomics } from "./sales";
+import { BOOKS_START, type SaleEconomics } from "./sales";
 
 export type Period = { from: string; to: string; label: string; key: string };
 
@@ -51,7 +51,7 @@ export function presetPeriods(now = new Date()): Period[] {
     { key: "this-quarter", label: "This quarter", from: `${qStart}-01`, to: `${addMonths(qStart, 3)}-01` },
     { key: "last-quarter", label: "Last quarter", from: `${addMonths(qStart, -3)}-01`, to: `${qStart}-01` },
     { key: "ytd", label: "Year to date", from: `${y}-01-01`, to: tomorrow },
-    { key: "all", label: "All time", from: "2020-01-01", to: tomorrow },
+    { key: "all", label: "Since books started", from: BOOKS_START, to: tomorrow },
   ];
 }
 

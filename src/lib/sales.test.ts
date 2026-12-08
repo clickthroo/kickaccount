@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allocateStripe, type HouseSaleRow, saleEconomics, type StripeTxn } from "./sales";
+import { allocateStripe, type HouseSaleRow, isTestOrder, saleEconomics, type StripeTxn } from "./sales";
 
 // Shaped like a real Kickio Direct UK order: £44 shirt + £2.99 shipping +
 // £2.50 buyer fee = £49.49, VAT 1/6 of the total.
@@ -144,5 +144,12 @@ describe("allocateStripe", () => {
   it("ignores non-GBP balance transactions", () => {
     const m = allocateStripe([sale()], [{ ...charge("pi_1", 100, 9), currency: "eur" }]);
     expect(m.get("o1")).toBeUndefined();
+  });
+});
+
+describe("isTestOrder", () => {
+  it("picks out orders for the £1 test listing", () => {
+    expect(isTestOrder({ listing_id: "8ad773ed-ff15-4bf9-8ac0-8004d21914d5" })).toBe(true);
+    expect(isTestOrder({ listing_id: "l1" })).toBe(false);
   });
 });

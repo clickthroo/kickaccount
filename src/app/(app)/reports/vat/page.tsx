@@ -22,7 +22,7 @@ export default async function VatReportPage({ searchParams }: PageProps<"/report
           <p className="text-sm text-muted">
             Working figures for the VAT quarter {quarter.label}
             {inProgress ? " (in progress)" : ""}, for Kickio Direct sales. For your accountant to check before filing;
-            not a VAT return. Test orders before Kickio opened on 10 Nov 2026 are left out.
+            not a VAT return. Books start 1 Jan 2026; test orders (before Kickio opened on 10 Nov 2026, or for the £1 test listing) are left out.
           </p>
         </div>
         <a href={`/reports/vat/export?q=${quarter.key}`} className="btn btn-secondary">

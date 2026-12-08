@@ -1,5 +1,6 @@
 import "server-only";
 import { kickioStockItems } from "../kickio";
+import { BOOKS_START } from "../sales";
 import { londonMidnight } from "../sales-report";
 import { isInStock, valueItem, type CostComponentRow, type ValuedItem } from "../stock-valuation";
 import {
@@ -15,13 +16,12 @@ import {
 import { loadSaleEconomics } from "./sales";
 import { loadActiveComponents } from "./stock";
 
-const EARLIEST = "2020-01-01";
 
 export async function loadVatReport(quarter: Quarter) {
   const [rows, components, economics] = await Promise.all([
     kickioStockItems({}),
     loadActiveComponents(),
-    loadSaleEconomics(londonMidnight(EARLIEST), londonMidnight(quarter.to)),
+    loadSaleEconomics(londonMidnight(BOOKS_START), londonMidnight(quarter.to)),
   ]);
   const byListing = new Map<string, CostComponentRow[]>();
   for (const c of components) byListing.set(c.listing_id, [...(byListing.get(c.listing_id) ?? []), c]);
@@ -33,13 +33,10 @@ export async function loadVatReport(quarter: Quarter) {
   const sales = economics.map((e) => saleVat(e, items.get(e.listingId)));
   const purchases = [...items.values()];
 
-  // GAS carries a negative margin forward, so every quarter from the first
-  // sale or purchase is worked out to get this one's brought-forward figure.
-  const firstDates = [
-    ...sales.map((s) => londonDate(s.orderedAt)),
-    ...purchases.map((p) => p.purchaseDate).filter((d): d is string => d !== null),
-  ].sort();
-  const quarters = quartersBetween(firstDates[0] ?? quarter.from, quarter);
+  // GAS carries a negative margin forward, so every quarter since the books
+  // started is worked out to get this one's brought-forward figure.
+  // GAS starts with the books: purchases before then aren't in any quarter.
+  const quarters = quartersBetween(BOOKS_START, quarter);
   const gas = gasQuarters(sales, purchases, quarters.length ? quarters : [quarter]);
   const gasThis = gas[gas.length - 1];
 

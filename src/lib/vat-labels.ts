@@ -1,3 +1,4 @@
+import { BOOKS_START } from "./sales";
 import { londonToday } from "./sales-report";
 import type { PurchaseFlag, Quarter, SaleFlag, SaleVatTreatment } from "./vat";
 import { quarterEnding, quarterOf, VAT_QUARTER_END_MONTHS } from "./vat";
@@ -32,10 +33,10 @@ export function parseQuarter(params: Record<string, string | string[] | undefine
   return quarterOf(londonToday(now));
 }
 
-// The current quarter and the seven before it.
+// Quarters since the books started, newest first.
 export function recentQuarters(now = new Date()): Quarter[] {
   const out = [quarterOf(londonToday(now))];
-  while (out.length < 8) {
+  while (out[out.length - 1].from > BOOKS_START) {
     const [y, m, d] = out[out.length - 1].from.split("-").map(Number);
     out.push(quarterOf(new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10)));
   }

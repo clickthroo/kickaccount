@@ -34,7 +34,7 @@ export default async function SalesReportPage({ searchParams }: PageProps<"/repo
           <p className="text-sm text-muted">
             Kickio Direct sales ordered {fmtDay(period.from)} to {fmtDay(lastDay(period))}
             {period.key === "custom" ? "" : ` (${period.label})`}, UK time. Revenue is ex VAT as charged at checkout; gross profit is revenue less refunds,
-            Stripe and platform fees, postage, absorbed duty and the item&apos;s landed cost. Test orders before Kickio opened on 10 Nov 2026 are left out.
+            Stripe and platform fees, postage, absorbed duty and the item&apos;s landed cost. Books start 1 Jan 2026; test orders (before Kickio opened on 10 Nov 2026, or for the £1 test listing) are left out.
           </p>
         </div>
         <a href={`/reports/sales/export${exportQuery}`} className="btn btn-secondary">
