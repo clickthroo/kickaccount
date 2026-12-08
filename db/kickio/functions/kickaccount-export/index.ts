@@ -115,7 +115,8 @@ async function run(q: Query) {
           order by ordered_at
         `;
       }
-      // Marketplace orders (other sellers) ordered in [from, to): amounts only.
+      // Marketplace orders (other sellers) ordered in [from, to): amounts, the
+      // seller's id and when the seller's net was released to them.
       case "marketplace_sales": {
         const from = date(q.from);
         const to = date(q.to);
@@ -127,12 +128,19 @@ async function run(q: Query) {
                  commission_gbp_cents, authentication_fee_gbp_cents, provider_shipping_cents,
                  shipment_cost_cents, return_received_at, country_code, tax_mode, duty_mode, vat_included,
                  snapshot_vat_gbp_cents, duty_gbp_cents, customs_goods_gbp_cents, absorbed_gbp_cents,
-                 base_gbp_cents, fx_rate, label_cost_cents, label_service
+                 base_gbp_cents, fx_rate, label_cost_cents, label_service, seller_id, released_at
           from kickaccount.marketplace_sales
           where deleted_at is null and ordered_at >= ${from} and ordered_at < ${to}
           order by ordered_at
         `;
       }
+      // The sellers behind marketplace orders: shop name and Stripe account only.
+      case "marketplace_sellers":
+        return await tx`
+          select seller_id, username, seller_type, stripe_account_id, payouts_frozen
+          from kickaccount.marketplace_sellers
+          order by username
+        `;
       default:
         throw new BadRequest("unknown query");
     }

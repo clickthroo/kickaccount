@@ -2,6 +2,7 @@ import "server-only";
 import { getVercelOidcToken } from "@vercel/oidc";
 import type { MarketplaceSaleRow } from "./marketplace";
 import type { HouseSaleRow } from "./sales";
+import type { Seller } from "./seller-money";
 import type { KickioStockRow } from "./stock-valuation";
 
 // Reads from Kickio go through its `kickaccount-export` Edge Function
@@ -20,6 +21,7 @@ type Queries = {
   };
   sales: { params: { from: string; to: string }; row: HouseSaleRow };
   marketplace_sales: { params: { from: string; to: string }; row: MarketplaceSaleRow };
+  marketplace_sellers: { params: Record<string, never>; row: Seller };
 };
 
 async function query<Q extends keyof Queries>(name: Q, params: Queries[Q]["params"]): Promise<Queries[Q]["row"][]> {
@@ -48,4 +50,8 @@ export function kickioSales(from: Date, to: Date) {
 
 export function kickioMarketplaceSales(from: Date, to: Date) {
   return query("marketplace_sales", { from: from.toISOString(), to: to.toISOString() });
+}
+
+export function kickioMarketplaceSellers() {
+  return query("marketplace_sellers", {});
 }

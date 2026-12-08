@@ -16,8 +16,23 @@ export type StripeBalanceTransaction = {
   created: number;
   available_on: number;
   fee_details: { amount: number; currency: string; type: string; description?: string | null }[];
-  source: string | { id: string; object: string; payment_intent?: string | { id: string } | null } | null;
+  source:
+    | string
+    | {
+        id: string;
+        object: string;
+        payment_intent?: string | { id: string } | null;
+        /** On a transfer: the seller's connected account. */
+        destination?: string | { id: string } | null;
+        /** On a transfer reversal: the transfer it reverses. */
+        transfer?: string | { id: string } | null;
+      }
+    | null;
 };
+
+function idOf(v: string | { id: string } | null | undefined): string | null {
+  return v === null || v === undefined ? null : typeof v === "string" ? v : v.id;
+}
 
 export type BalanceTransactionRow = {
   id: string;
@@ -30,6 +45,10 @@ export type BalanceTransactionRow = {
   currency: string;
   source_id: string | null;
   payment_intent_id: string | null;
+  /** Transfers: the connected account paid. */
+  connected_account: string | null;
+  /** Transfer reversals: the transfer reversed. */
+  transfer_id: string | null;
   fee_details: { amount: number; currency: string; type: string }[];
   created_at: Date;
   available_on: Date;
@@ -38,7 +57,7 @@ export type BalanceTransactionRow = {
 export function toRow(t: StripeBalanceTransaction): BalanceTransactionRow {
   const source = t.source;
   const sourceId = source === null ? null : typeof source === "string" ? source : source.id;
-  const pi = source !== null && typeof source === "object" ? source.payment_intent : null;
+  const obj = source !== null && typeof source === "object" ? source : null;
   return {
     id: t.id,
     type: t.type,
@@ -49,7 +68,9 @@ export function toRow(t: StripeBalanceTransaction): BalanceTransactionRow {
     net_pence: t.net,
     currency: t.currency.toUpperCase(),
     source_id: sourceId,
-    payment_intent_id: pi ? (typeof pi === "string" ? pi : pi.id) : null,
+    payment_intent_id: idOf(obj?.payment_intent),
+    connected_account: obj?.object === "transfer" ? idOf(obj.destination) : null,
+    transfer_id: obj?.object === "transfer_reversal" ? idOf(obj.transfer) : null,
     // Descriptions can carry customer details, so only amounts and types are kept.
     fee_details: t.fee_details.map(({ amount, currency, type }) => ({ amount, currency, type })),
     created_at: new Date(t.created * 1000),

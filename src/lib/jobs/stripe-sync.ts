@@ -50,9 +50,18 @@ function since(syncedTo: Date | null): Date {
 export function syncStripeBalanceTransactions(key: string) {
   return runJob("stripe_balance_transactions", async (syncedTo) => {
     const sql = accounts();
+    // Transfers synced before their seller's account was recorded: read the
+    // whole history again to fill it in.
+    const [{ backfill }] = await sql<{ backfill: boolean }[]>`
+      select exists (
+        select 1 from accounting.stripe_balance_transactions
+        where (type = 'transfer' and connected_account is null)
+           or (type = 'transfer_refund' and transfer_id is null)
+      ) as backfill
+    `;
     let count = 0;
     let newest = syncedTo;
-    for await (const page of balanceTransactionsSince(key, since(syncedTo))) {
+    for await (const page of balanceTransactionsSince(key, backfill ? FIRST_RUN_FROM : since(syncedTo))) {
       const rows = page.map(toRow);
       for (const r of rows) if (!newest || r.created_at > newest) newest = r.created_at;
       await sql`
@@ -62,6 +71,8 @@ export function syncStripeBalanceTransactions(key: string) {
         on conflict (id) do update set
           status = excluded.status,
           payment_intent_id = coalesce(excluded.payment_intent_id, accounting.stripe_balance_transactions.payment_intent_id),
+          connected_account = coalesce(excluded.connected_account, accounting.stripe_balance_transactions.connected_account),
+          transfer_id = coalesce(excluded.transfer_id, accounting.stripe_balance_transactions.transfer_id),
           synced_at = now()
       `;
       count += rows.length;

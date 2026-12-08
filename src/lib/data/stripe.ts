@@ -1,5 +1,7 @@
 import "server-only";
 import { accounts, type Db } from "../db";
+import { kickioMarketplaceSales, kickioMarketplaceSellers } from "../kickio";
+import { owedTotal, type SellerOrder, sellerMoney, type TransferTxn } from "../seller-money";
 import { type Period, periodRange } from "../sales-report";
 import {
   balanceBefore,
@@ -152,4 +154,38 @@ export async function voidReconciliation(id: string, userId: string, reason: str
     returning payout_id
   `;
   return rows[0]?.payout_id ?? null;
+}
+
+// Every marketplace order since records began (owed balances can be old),
+// the sellers, and Stripe's transfers to them.
+export async function loadSellerMoney(period: Period) {
+  const { from, to } = periodRange(period);
+  const now = new Date();
+  const asAt = to < now ? to : now;
+  const sql = accounts();
+  const [rows, sellers, transfers] = await Promise.all([
+    kickioMarketplaceSales(new Date("2020-01-01T00:00:00Z"), new Date(now.getTime() + 86_400_000)),
+    kickioMarketplaceSellers(),
+    sql<TransferTxn[]>`
+      select id, type, amount_pence, currency, created_at, source_id, connected_account, transfer_id
+      from accounting.stripe_balance_transactions
+      where type in ('transfer', 'transfer_refund', 'transfer_cancel', 'transfer_failure')
+    `,
+  ]);
+  const orders: SellerOrder[] = rows.map((r) => ({
+    order_id: r.order_id,
+    seller_id: r.seller_id ?? null,
+    status: r.status,
+    ordered_at: r.ordered_at,
+    released_at: r.released_at ?? null,
+    seller_net_gbp_cents: r.seller_net_gbp_cents,
+  }));
+  // Seller balances are as of now; the period's opening and closing
+  // figures are for the reconciliation.
+  return {
+    ...sellerMoney({ orders, sellers, transfers, from, to, asAt: now }),
+    owedAtOpeningPence: owedTotal(orders, from),
+    owedAtClosingPence: owedTotal(orders, asAt),
+    accountsBackfilled: !transfers.some((t) => t.type === "transfer" && !t.connected_account),
+  };
 }
