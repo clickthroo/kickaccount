@@ -16,13 +16,12 @@ export const FLAG_LABELS: Record<SaleFlag, string> = {
   no_cost: "No purchase price",
   no_source: "No purchase source",
   no_purchase_date: "No purchase date",
-  nwt_private: "New with tags, private seller",
   margin_check: "Over £500: confirm margin scheme",
   no_item: "Listing not found",
   export_evidence: "No proof of export yet",
 };
 
-export const RECORD_FLAGS: PurchaseFlag[] = ["no_cost", "no_source", "no_purchase_date", "nwt_private", "margin_check"];
+export const RECORD_FLAGS: PurchaseFlag[] = ["no_cost", "no_source", "no_purchase_date", "margin_check"];
 
 // ?q=YYYY-MM (the quarter's last month); defaults to the current quarter.
 export function parseQuarter(params: Record<string, string | string[] | undefined>, now = new Date()): Quarter {

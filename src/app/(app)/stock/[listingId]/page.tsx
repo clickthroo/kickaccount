@@ -2,8 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasRole, requireUser } from "@/lib/auth";
 import { stockItemDetail } from "@/lib/data/stock";
-import { COMPONENT_LABELS, VAT_LABELS } from "@/lib/labels";
-import { formatGbp, toPence } from "@/lib/stock-valuation";
+import { COMPONENT_LABELS, SUPPLIER_VAT_LABELS, VAT_LABELS } from "@/lib/labels";
+import { formatGbp, supplierVatFor, toPence } from "@/lib/stock-valuation";
 import { voidComponent } from "./actions";
 import { AddComponentForm } from "./add-component-form";
 
@@ -50,6 +50,7 @@ export default async function StockItemPage({ params }: PageProps<"/stock/[listi
           <Row k="Checked in" v={row.checked_in_at ? new Date(row.checked_in_at).toLocaleDateString("en-GB") : "—"} />
           <Row k="Location" v={row.location ?? "—"} />
           <Row k="List price" v={formatGbp(valued.listPricePence)} />
+          <Row k="Seller charged VAT?" v={SUPPLIER_VAT_LABELS[supplierVatFor(row.purchase_source)]} />
           <Row k="Expected VAT treatment" v={VAT_LABELS[valued.vatTreatment]} />
           {valued.belowCost && <p className="pt-2 text-warn">Listed below cost.</p>}
         </dl>

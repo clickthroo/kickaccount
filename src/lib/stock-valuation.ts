@@ -12,10 +12,25 @@ export const IN_STOCK_STATUSES = ["draft", "active", "pending", "reserved"] as c
 // bought for more than £500; those go through the item-by-item margin scheme.
 export const GAS_ITEM_LIMIT_PENCE = 500_00;
 
-// Purchase sources where Kickio buys new goods on a VAT invoice. Everything
-// else (eBay, Vinted, private sellers) is treated as second-hand, bought
-// without VAT, and so eligible for the margin schemes.
-export const STANDARD_VAT_SOURCES = new Set(["retailer"]);
+// VAT follows the seller, not the item's condition. What decides it is
+// whether the seller charged Kickio VAT:
+// - A VAT-registered seller charged VAT (a VAT receipt or invoice): standard
+//   VAT on the resale, and the VAT on the receipt is reclaimed. New or used.
+// - No VAT was charged (private seller, marketplace seller who isn't
+//   VAT-registered, a business below the VAT threshold, or a dealer selling
+//   under the margin scheme): GAS / margin scheme. New with tags included.
+//
+// Kickio records this as the purchase source at check-in. "retailer" means a
+// VAT-registered seller who charged VAT; anything else is treated as bought
+// without VAT.
+export const STANDARD_VAT_SOURCES = new Set(["retailer", "vat_registered"]);
+
+export type SupplierVat = "vat_charged" | "no_vat" | "unknown";
+
+export function supplierVatFor(source: string | null): SupplierVat {
+  if (!source) return "unknown";
+  return STANDARD_VAT_SOURCES.has(source.toLowerCase()) ? "vat_charged" : "no_vat";
+}
 
 export type CostComponentKind =
   | "purchase"
